@@ -66,7 +66,6 @@
 	const appLayout = setContext<AppLayoutContext>('appLayout', {});
 
 	let loaded = false;
-	// Settings (including the admin panels) load on first open, then stay mounted.
 	let settingsRequested = false;
 	$: if ($showSettings) settingsRequested = true;
 	$: routeHasTabs = ['/(app)', '/(app)/c/[id]', '/(app)/folders/[folderId]'].includes(
@@ -172,7 +171,6 @@
 		const eventHandler = (event: { data?: { type?: string } }) => {
 			if (event?.data?.type === 'machines:changed') {
 				changed();
-				// Tether devices also bring the user's own models and tool servers.
 				void setModels().catch((error) => console.error('Unable to refresh models', error));
 				void setTools().catch((error) => console.error('Unable to refresh tools', error));
 			} else if (event?.data?.type === 'access:updated') void refreshAccess();
@@ -188,8 +186,6 @@
 	const openSettingsFromUrl = async () => {
 		const requestedSettings = $page.url.searchParams.get('settings');
 		if (!requestedSettings) {
-			// Param handled and stripped; allow the same deep link to be
-			// handled again later in this session.
 			handledSettingsUrl = '';
 			return;
 		}
@@ -221,8 +217,6 @@
 		await goto(`/auth?redirect=${encodeURIComponent(currentUrl)}`);
 	};
 
-	// Chat shortcuts act on the chat that has focus, otherwise the main chat. Chat tabs sit
-	// inside the main chat, so an element belongs to the nearest [data-chat] around it.
 	const chatElements = <T extends HTMLElement = HTMLElement>(selector: string): T[] => {
 		const chat =
 			document.activeElement?.closest('[data-chat]') ??
@@ -259,17 +253,13 @@
 		}
 
 		clearChatInputStorage();
-		// Requested beside settings. The page is drawn once settings are in;
-		// each of these shows up when it arrives.
 		void setBanners().catch((e) => console.error('Failed to load banners:', e));
-		// The new-chat page lists these under the composer; started now so they're in before it draws.
+		window.addEventListener('cos-upstream', () => void setBanners());
 		void refreshRecentChats(localStorage.token);
 		void refreshActiveFolders(localStorage.token);
 		const lists = Promise.all([
 			setTools().catch((e) => console.error('Failed to load tools:', e)),
 			refreshMachines().catch((e) => console.error('Failed to load machines:', e)),
-			// The chat needs these to apply a model's defaults; without them here it
-			// fetches them one after the other during set-up.
 			getFunctions(localStorage.token)
 				.then((value) => functions.set(value))
 				.catch((e) => console.error('Failed to load functions:', e)),
@@ -279,7 +269,6 @@
 		]);
 		const modelList = getModels(localStorage.token).catch((e) => {
 			console.error('Failed to load models:', e);
-			// Loaded, with nothing to list: null would mean the list is still on its way.
 			return [];
 		});
 		try {
@@ -400,13 +389,11 @@
 			showChangelog.set($settings?.version !== $config.version);
 		}
 
-		// Check for version updates
 		if (
 			WEBUI_BUILD_CHANNEL === 'main' &&
 			$user?.role === 'admin' &&
 			$config?.features?.enable_version_update_check
 		) {
-			// Check if the user has dismissed the update toast in the last 24 hours
 			if (localStorage.dismissedUpdateToast) {
 				const dismissedUpdateToast = new Date(Number(localStorage.dismissedUpdateToast));
 				const now = new Date();
@@ -418,8 +405,6 @@
 				checkForVersionUpdates();
 			}
 		}
-		// Persist showTabs: track open/close state separately from saved size
-		// chatControlsSize always retains the last width for openPane()
 		await showTabs.set(!$mobile ? localStorage.showTabs === 'true' : false);
 		showTabs.subscribe((value) => {
 			localStorage.showTabs = value ? 'true' : 'false';
@@ -430,7 +415,6 @@
 		loaded = true;
 
 		await lists;
-		// selectedTerminalId is the former key.
 		const storedMachineId = localStorage.selectedMachineId ?? localStorage.selectedTerminalId;
 		delete localStorage.selectedTerminalId;
 		if (storedMachineId) localStorage.selectedMachineId = storedMachineId;
@@ -438,14 +422,9 @@
 			$config?.features?.enable_tool_servers ? (storedMachineId ?? null) : null
 		);
 
-		// Set last: the chat sets itself up once the model list is in, and that set-up
-		// reads tools, machines and the selected machine as well.
 		models.set(await modelList);
 	});
 
-	// `$page.url` must be referenced here: `$:` only tracks variables used in
-	// the statement itself, and reads inside openSettingsFromUrl don't count —
-	// without it, client-side navigations to `?settings=...` are never handled.
 	$: if (loaded && $page.url) {
 		void openSettingsFromUrl();
 	}
@@ -474,7 +453,6 @@
 			ariaLabel={$i18n.t('Settings')}
 			onRequestClose={() => showSettings.set(false)}
 		>
-			<!-- Laid out like SettingsModal so the spinner stays in place when a panel takes over. -->
 			<div
 				class="shrink-0 border-b md:border-b-0 md:border-r border-base-100/30 dark:border-base-0/[0.02] md:w-[15rem]"
 			>
@@ -565,7 +543,6 @@
 		position: relative;
 		overflow: auto;
 
-		/* make space  */
 		margin: 0.3125rem 0;
 		padding: 1.75rem 0 1.75rem 1rem;
 		border-radius: 0.625rem;

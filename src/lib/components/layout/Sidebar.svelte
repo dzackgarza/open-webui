@@ -868,6 +868,7 @@
 			})
 		];
 
+		window.addEventListener('cos-list', initChatList);
 		window.addEventListener('keydown', onKeyDown);
 		window.addEventListener('keyup', onKeyUp);
 
