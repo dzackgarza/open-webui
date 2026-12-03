@@ -98,7 +98,6 @@
 	const handleDropdownChange = (state) => {
 		dispatch('change', state);
 
-		// Fetch usage info when dropdown opens, if user has permission
 		if (state && ($config?.features?.enable_public_active_users_count || role === 'admin')) {
 			getUsageInfo();
 		}
@@ -529,7 +528,6 @@
 			{#if help}
 				<hr class="border-base-50/30 dark:border-base-800/30 my-0.5 mx-1 p-0" />
 
-				<!-- {$i18n.t('Help')} -->
 
 				{#if $user?.role === 'admin'}
 					<a
@@ -549,7 +547,6 @@
 						<div class=" self-center truncate">{$i18n.t('Documentation')}</div>
 					</a>
 
-					<!-- Releases -->
 					<a
 						role="menuitem"
 						href="https://github.com/open-webui/open-webui/releases"

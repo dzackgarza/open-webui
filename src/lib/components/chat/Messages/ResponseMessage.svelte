@@ -143,13 +143,10 @@
 	let message: MessageType = structuredClone(messageSource);
 	$: isAgent =
 		message.model?.startsWith('agent:') || selectedModels.some((id) => id.startsWith('agent:'));
-	// Agents regenerate on a fork of their own conversation; continuing or copying a reply has no turn to fork.
 	$: canBranch = !isAgent;
 	$: if (history.messages) {
 		const source = history.messages[messageId];
 		if (source) {
-			// Fast path for the fields that change most often while streaming.
-			// Responses streams update output even when legacy content is unchanged.
 			if (source !== messageSource) {
 				messageSource = source;
 				message = structuredClone(source);
@@ -160,13 +157,11 @@
 			) {
 				message = structuredClone(source);
 			} else if (!equal(message, source)) {
-				// Slow path: full comparison for infrequent changes (sources, annotations, status, etc.)
 				message = structuredClone(source);
 			}
 		}
 	}
 
-	// The message's own sources, plus any from earlier turns that it cites.
 	const getCitationSources = (message: any) => {
 		const sources = message?.sources ?? message?.citations;
 		const carriedSources = getCarriedSources(history.messages, message);
@@ -280,7 +275,6 @@
 		loadingSpeech = false;
 	};
 
-	// Resolve voice: model-specific > user settings > config default
 	const getVoiceId = () =>
 		model?.info?.meta?.tts?.voice ??
 		($settings?.audio?.tts?.defaultVoice === $config.audio.tts.voice
@@ -420,7 +414,6 @@
 	let preprocessedDetailsCache = [];
 
 	function preprocessForEditing(content: string): string {
-		// Replace <details>...</details> with unique ID placeholder
 		const detailsBlocks = [];
 		let i = 0;
 
@@ -429,7 +422,6 @@
 			return `<details id="__DETAIL_${i++}__"/>`;
 		});
 
-		// Store original blocks in the editedContent or globally (see merging later)
 		preprocessedDetailsCache = detailsBlocks;
 
 		return content;
@@ -448,10 +440,8 @@
 		edit = true;
 
 		if (message.output?.length) {
-			// Structured edit: use the block editor
 			editedOutput = structuredClone(message.output);
 		} else {
-			// Legacy text edit: use the textarea
 			editedContent = preprocessForEditing(message.content);
 		}
 
@@ -473,7 +463,6 @@
 		if (editedOutput) {
 			editMessage(message.id, { output: editedOutput }, false);
 		} else {
-			// Legacy text edit
 			const messageContent = postprocessAfterEditing(editedContent ?? '');
 			editMessage(message.id, { content: messageContent }, false);
 		}
@@ -570,7 +559,6 @@
 			if (model) {
 				acc[model.id] = model?.info?.base_model_id ?? null;
 			} else {
-				// Log or handle cases where corresponding model is not found
 				console.warn(`Model with ID ${modelId} not found`);
 			}
 			return acc;
@@ -608,7 +596,6 @@
 			showRateComment = true;
 
 			if (!updatedMessage.annotation?.tags && (message?.content ?? '') !== '') {
-				// attempt to generate tags
 				const tags = await generateTags(
 					localStorage.token,
 					message?.selectedModelId ?? message.model,
@@ -655,13 +642,11 @@
 	const buttonsWheelHandler = (event: WheelEvent) => {
 		if (buttonsContainerElement) {
 			if (buttonsContainerElement.scrollWidth <= buttonsContainerElement.clientWidth) {
-				// If the container is not scrollable, horizontal scroll
 				return;
 			} else {
 				event.preventDefault();
 
 				if (event.deltaY !== 0) {
-					// Adjust horizontal scroll position based on vertical scroll
 					buttonsContainerElement.scrollLeft += event.deltaY;
 				}
 			}
@@ -671,12 +656,10 @@
 	const contentCopyHandler = (e) => {
 		if (contentContainerElement) {
 			e.preventDefault();
-			// Get the selected HTML
 			const selection = window.getSelection();
 			const range = selection.getRangeAt(0);
 			const tempDiv = document.createElement('div');
 
-			// Copy formulas as TeX source, rendered KaTeX pastes garbled
 			const katexElements = [...document.querySelectorAll('.katex')].filter((katex) =>
 				selection.containsNode(katex, true)
 			);
@@ -692,7 +675,6 @@
 				return texNode;
 			});
 
-			// Remove background, color, and font styles
 			tempDiv.appendChild(range.cloneContents());
 			tempDiv.querySelectorAll('.katex').forEach((katex) => katex.remove());
 
@@ -707,7 +689,6 @@
 				th.style.padding = '4px 8px';
 			});
 
-			// Put cleaned HTML + plain text into clipboard
 			e.clipboardData.setData('text/html', tempDiv.innerHTML);
 			e.clipboardData.setData('text/plain', selection.toString());
 
@@ -717,7 +698,6 @@
 	};
 
 	onMount(async () => {
-		// console.log('ResponseMessage mounted');
 
 		await tick();
 		if (buttonsContainerElement) {
@@ -866,7 +846,6 @@
 									: ''}"
 							>
 								{#if editedOutput}
-									<!-- Structured output editor (visual + JSON toggle) -->
 									<OutputEditView
 										output={editedOutput}
 										onChange={(updated) => {
@@ -874,7 +853,6 @@
 										}}
 									/>
 								{:else}
-									<!-- Legacy textarea for messages without output -->
 									<textarea
 										aria-label={$i18n.t('Message')}
 										id="message-edit-{message.id}"
@@ -958,9 +936,6 @@
 							id="response-content-container"
 						>
 							{#if message.error !== true}
-								<!-- Mount before the first chunk so artifact detection can recognize new content. -->
-								<!-- always show message contents even if there's an error -->
-								<!-- unless message.error === true which is legacy error handling, where the error message is stored in message.content -->
 								<ContentRenderer
 									id={`${chatId}-${message.id}`}
 									{chatId}
@@ -1815,10 +1790,8 @@
 								followUps={message?.followUps}
 								onClick={(prompt) => {
 									if ($settings?.insertFollowUpPrompt ?? false) {
-										// Insert the follow-up prompt into the input box
 										setInputText(prompt);
 									} else {
-										// Submit the follow-up prompt directly
 										submitMessage(message?.id, prompt);
 									}
 								}}
@@ -1833,11 +1806,11 @@
 
 <style>
 	.buttons::-webkit-scrollbar {
-		display: none; /* for Chrome, Safari and Opera */
+		display: none;
 	}
 
 	.buttons {
-		-ms-overflow-style: none; /* IE and Edge */
-		scrollbar-width: none; /* Firefox */
+		-ms-overflow-style: none;
+		scrollbar-width: none;
 	}
 </style>

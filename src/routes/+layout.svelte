@@ -96,7 +96,6 @@
 		return false;
 	};
 
-	// handle frontend updates (https://svelte.dev/docs/kit/configuration#version)
 	beforeNavigate(async ({ willUnload, to }) => {
 		if (updated.current && !mfaManagement && !willUnload && to?.url) {
 			await unregisterServiceWorkers();
@@ -105,22 +104,17 @@
 	});
 
 	setContext('i18n', i18n);
-	/** @type {import('$lib/components/auth/MfaManagement.svelte').MfaManagementFlow | null} */
 	let mfaManagement = null;
 	setContext(
 		'showMfaManagement',
-		/** @param {import('$lib/components/auth/MfaManagement.svelte').MfaManagementFlow} flow */
 		(flow) => {
 			mfaManagement = flow;
 		}
 	);
 
-	/** @type {{ token: string, request: Promise<any> } | null} */
 	let userSettingsRequest = null;
-	// Used once, so a later app load gets fresh settings
 	setContext(
 		'getUserSettings',
-		/** @param {string} token */
 		(token) => {
 			const request =
 				userSettingsRequest?.token === token ? userSettingsRequest.request : getUserSettings(token);
@@ -208,11 +202,9 @@
 		_socket.on('connect', async () => {
 			console.log('connected', _socket.id);
 
-			// Cancel any pending disconnect toast if we reconnected quickly
 			clearDisconnectToastTimer();
 
 			socketLost.set(false);
-			// Only show "Reconnected" if the user actually saw the disconnect warning
 			if (disconnectWarningShown) {
 				toast.success($i18n.t('Reconnected'));
 			}
@@ -258,7 +250,6 @@
 			console.log('version', version);
 
 			if (localStorage.getItem('token')) {
-				// Emit user-join event with auth token
 				_socket.emit('user-join', { auth: { token: localStorage.token } });
 			} else {
 				console.warn('No token found in localStorage, user-join event not emitted');
@@ -279,7 +270,6 @@
 			disconnectReason = reason;
 			disconnectWarningShown = false;
 
-			// Delay visible warnings while mobile browsers resume suspended tabs.
 			if (isLikelyResumeDisconnect(reason)) {
 				clearDisconnectToastTimer();
 			} else {
@@ -301,10 +291,6 @@
 		});
 	};
 
-	/**
-	 * Get or create the persistent Pyodide worker.
-	 * The worker persists across executions so the virtual FS (IDBFS) is preserved.
-	 */
 	const getOrCreateWorker = () => {
 		let worker = $pyodideWorker;
 		if (!worker) {
@@ -342,7 +328,6 @@
 
 		const worker = getOrCreateWorker();
 
-		// Fetch file content from the server and prepare for the worker
 		let filePayloads = [];
 		if (files && files.length > 0) {
 			for (const file of files) {
@@ -369,13 +354,11 @@
 			files: filePayloads.length > 0 ? filePayloads : undefined
 		});
 
-		// Timeout for this specific execution (not the worker itself)
 		let timeoutId = setTimeout(() => {
 			if (executing) {
 				executing = false;
 				stderr = 'Execution Time Limit Exceeded';
 
-				// Terminate and recreate the worker on timeout
 				worker.terminate();
 				pyodideWorker.set(null);
 
@@ -396,12 +379,9 @@
 			}
 		}, 60000);
 
-		// Use addEventListener so multiple concurrent executions don't clobber each other
 		const onMessage = (event) => {
 			const { id: eventId, ...data } = event.data;
-			// Only handle responses for this execution ID
 			if (eventId !== id) return;
-			// Ignore FS responses (they use a type field)
 			if (data.type && data.type.startsWith('fs:')) return;
 
 			console.log('pyodideWorker.onmessage', event);
@@ -480,9 +460,6 @@
 		if (event.shared) return;
 		const chat = $page.url.pathname.includes(`/c/${event.chat_id}`);
 
-		// Skip events from temporary chats that are not the current chat.
-		// This prevents notifications from being sent to other tabs/devices
-		// for privacy, since temporary chats are not meant to be persisted or visible elsewhere.
 		const isTemporaryChat = isTemporaryChatId(event.chat_id);
 		if (isTemporaryChat && event.chat_id !== $chatId && !$openEmbeddedChatIds.has(event.chat_id)) {
 			return;
@@ -504,7 +481,6 @@
 		const type = event?.data?.type ?? null;
 		const data = event?.data?.data ?? null;
 
-		// Calendar alerts are not chat-scoped, handle before chat_id checks
 		if (type === 'calendar:alert' && data) {
 			const timeStr =
 				data.minutes_until <= 0
@@ -543,9 +519,6 @@
 			return;
 		}
 
-		// Session-targeted RPC calls (code execution)
-		// must ALWAYS be processed regardless of active chat or tab visibility,
-		// because the backend's sio.call blocks waiting for our callback response.
 		if (data?.session_id === $socket.id) {
 			if (type === 'execute:python') {
 				console.log('execute:python', data);
@@ -563,7 +536,6 @@
 				const displayTitle = title || $i18n.t('New Chat');
 				const contentPreview = cleanText(removeAllDetails(getOutputText(output) || content || ''));
 
-				// Another reply follows, e.g. once a sub-agent reports back.
 				if (done && !has_upcoming_reply) {
 					if (
 						($settings?.notificationSound ?? true) &&
@@ -627,7 +599,6 @@
 			return;
 		}
 
-		// handle channel created event
 		if (event.data?.type === 'channel:created') {
 			const res = await getChannels(localStorage.token).catch(async (error) => {
 				return null;
@@ -645,7 +616,6 @@
 			return;
 		}
 
-		// check url path
 		const channel = $page.url.pathname.includes(`/channels/${event.channel_id}`);
 
 		let isInBackground = document.visibilityState !== 'visible';
@@ -751,7 +721,7 @@
 		}
 	};
 
-	const TOKEN_EXPIRY_BUFFER = 60; // seconds
+	const TOKEN_EXPIRY_BUFFER = 60;
 	const resolveFetchUrl = (input) => {
 		if (input instanceof Request) {
 			return new URL(input.url, window.location.origin);
@@ -795,13 +765,11 @@
 			clearInterval(tokenTimer);
 			tokenTimer = null;
 		}
-		// Await sign-out so it cannot clear the state of the new OAuth login
 		await userSignOut().catch((error) => {
 			console.error('Error signing out expired session:', error);
 		});
 		user.set(null);
 		localStorage.removeItem('token');
-		// Clear the OAuth token cookie so /auth doesn't auto-login and redirect-loop
 		document.cookie = 'token=; Max-Age=0; path=/';
 		toast.error($i18n.t('Session expired. Please sign in again.'));
 		isAuthRedirectInProgress = false;
@@ -821,11 +789,10 @@
 	};
 
 	const checkTokenExpiry = async () => {
-		const exp = $user?.expires_at; // token expiry time in unix timestamp
-		const now = Math.floor(Date.now() / 1000); // current time in unix timestamp
+		const exp = $user?.expires_at;
+		const now = Math.floor(Date.now() / 1000);
 
 		if (!exp) {
-			// If no expiry time is set, do nothing
 			return;
 		}
 
@@ -842,7 +809,6 @@
 	};
 
 	const desktopEventHandler = async (event) => {
-		// Events that don't require auth
 		if (event.type === 'page:reload') {
 			location.reload();
 			return;
@@ -871,7 +837,6 @@
 		const token = localStorage.token;
 		if (!token) return;
 
-		// Only admins can modify system-level connections
 		if ($user?.role !== 'admin') return;
 
 		try {
@@ -942,7 +907,7 @@
 		let touchstartY = 0;
 
 		function isNavOrDescendant(el) {
-			const nav = document.querySelector('nav'); // change selector if needed
+			const nav = document.querySelector('nav');
 			return nav && (el === nav || nav.contains(el));
 		}
 
@@ -997,20 +962,17 @@
 				}
 			}
 
-			// Listen for desktop service lifecycle events (scalable protocol)
 			if (window.electronAPI.onEvent) {
 				window.electronAPI.onEvent(desktopEventHandler);
 			}
 		}
 
-		// Listen for messages on the BroadcastChannel
 		bc.onmessage = (event) => {
 			if (event.data === 'active') {
-				isLastActiveTab.set(false); // Another tab became active
+				isLastActiveTab.set(false);
 			}
 		};
 
-		// Set yourself as the last active tab when this tab is focused
 		const handlePageHidden = () => {
 			pageIsVisible = false;
 			pageWasHidden = true;
@@ -1021,10 +983,9 @@
 			pageIsVisible = true;
 			lastVisibleAt = Date.now();
 
-			isLastActiveTab.set(true); // This tab is now the active tab
-			bc.postMessage('active'); // Notify other tabs that this tab is active
+			isLastActiveTab.set(true);
+			bc.postMessage('active');
 
-			// Check token expiry when the tab becomes active
 			checkTokenExpiry();
 
 			if ($socket && !$socket.connected) {
@@ -1040,12 +1001,10 @@
 			}
 		};
 
-		// Add event listener for visibility state changes
 		document.addEventListener('visibilitychange', handleVisibilityChange);
 		window.addEventListener('pagehide', handlePageHidden);
 		window.addEventListener('pageshow', handlePageVisible);
 
-		// Call visibility change handler initially to set state on load
 		handleVisibilityChange();
 
 		theme.set(localStorage.theme);
@@ -1077,7 +1036,6 @@
 				$socket?.on('events', chatEventHandler);
 				$socket?.on('events:channel', channelEventHandler);
 
-				// Set up the token expiry check
 				if (tokenTimer) {
 					clearInterval(tokenTimer);
 				}
@@ -1088,7 +1046,6 @@
 			}
 		});
 
-		/** @param {BeforeUnloadEvent} event */
 		const beforeUnloadHandler = (event) => {
 			if (Object.values($channelRequestQueues).some((queue) => queue.length)) {
 				event.preventDefault();
@@ -1099,7 +1056,6 @@
 
 		const token = localStorage.token;
 		const sessionUserRequest = token ? getSessionUser(token) : null;
-		// The app is drawn once settings are in, so they load beside the config and translations.
 		sessionUserRequest
 			?.then((sessionUser) => {
 				if ($page.route.id?.startsWith('/(app)') && ['user', 'admin'].includes(sessionUser?.role)) {
@@ -1116,15 +1072,11 @@
 			console.log('Backend config:', backendConfig);
 		} catch (error) {
 			if (error?.authRedirect) {
-				// Forward-auth proxy is redirecting to an external login page.
-				// Full-page navigation lets the browser follow the redirect natively.
 				window.location.href = '/';
 				return;
 			}
 			console.error('Error loading backend config:', error);
 		}
-		// Initialize i18n even if we didn't get a backend config,
-		// so `/error` can show something that's not `undefined`.
 
 		await initI18n(backendConfig?.default_locale, backendConfig?.i18n ?? {});
 		if (!localStorage.locale) {
@@ -1139,7 +1091,6 @@
 		}
 
 		if (backendConfig) {
-			// Save Backend Status to Store
 			await config.set(backendConfig);
 			// LICENSE covers this Open WebUI branding surface, including name, logo,
 			// visual, textual, symbolic identifiers, metadata, and surrounding UI.
@@ -1151,7 +1102,6 @@
 				await setupSocket($config.features?.enable_websocket ?? true);
 
 				if (sessionUserRequest) {
-					// Get Session User Info
 					const sessionUser = await sessionUserRequest.catch((error) => {
 						toast.error(`${error}`);
 						return null;
@@ -1160,13 +1110,11 @@
 					if (sessionUser) {
 						await user.set(sessionUser);
 
-						// Keep user timezone in sync on every app load/refresh
 						const timezone = getUserTimezone();
 						if (timezone) {
 							updateUserTimezone(localStorage.token, timezone);
 						}
 
-						// Relay auth token to desktop app for API access
 						if (window.electronAPI?.send) {
 							window.electronAPI
 								.send({
@@ -1182,7 +1130,6 @@
 				}
 			}
 		} else {
-			// Redirect to /error when Backend Not Detected
 			await goto(`/error`);
 		}
 
@@ -1218,7 +1165,6 @@
 			loaded = true;
 		}
 
-		// Auto-show SyncStatsModal when opened with ?sync=true (from community)
 		if (
 			(window.opener ?? false) &&
 			$page.url.searchParams.get('sync') === 'true' &&

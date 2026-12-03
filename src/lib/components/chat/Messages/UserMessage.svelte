@@ -148,7 +148,6 @@
 	};
 
 	onMount(() => {
-		// console.log('UserMessage mounted');
 	});
 </script>
 
@@ -214,7 +213,6 @@
 								{#if file.type === 'image' || isRasterImageContentType(file?.content_type)}
 									<Image src={fileUrl} imageClassName=" max-h-96 rounded-lg" />
 								{:else}
-									<!-- A saved view of a chat has no tabs to open a file in -->
 									<FileItem
 										item={file}
 										url={file.url}

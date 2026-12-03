@@ -56,8 +56,6 @@
 
 	const i18n: any = getContext('i18n');
 	const appLayout = getContext<AppLayoutContext | undefined>('appLayout');
-	// Preserve the former app sidebar label for i18n extraction.
-	// t('App navigation')
 
 	$: canImportChats = $user?.role === 'admin' || ($user?.permissions?.chat?.import ?? true);
 
@@ -192,9 +190,6 @@
 	$: canDeleteChats = $user?.role === 'admin' || ($user?.permissions?.chat?.delete ?? true);
 	setContext('sidebar-chat-selection', chatSelection);
 
-	// Keeps the selection bar's aria-labels in the i18n catalogs; the parser misses them in the markup.
-	// $i18n.t('Archive selected chats')
-	// $i18n.t('Delete selected chats')
 	const applySelectedChatAction = async (action: 'archive' | 'delete', ids: string[]) => {
 		if ($selectionBusy || ids.length === 0 || (action === 'delete' && !canDeleteChats)) return;
 		selectionBusy.set(true);
@@ -248,15 +243,12 @@
 		}
 	};
 
-	// Follow chatId changes on navigation; preserve the click's optimistic highlight until chatId catches up.
 	$: selectedChatId = $chatId || null;
 
 	let showCreateChannel = false;
 
-	// Pagination variables
 	let chatListLoading = false;
 	let chatListReady = false;
-	// Read pagination state when the shared list publishes its rows.
 	$: allChatsLoaded = $chats !== null && allLoaded;
 
 	let showCreateFolderModal = false;
@@ -426,9 +418,7 @@
 		sharedFolders = sharedFolderList;
 		const folderMap: Record<string, any> = {};
 
-		// First pass: Initialize all folder entries
 		for (const folder of folderList) {
-			// Ensure folder is added to folders with its data
 			folderMap[folder.id] = { ...(folderMap[folder.id] || {}), ...folder };
 
 			if (newFolderId && folder.id === newFolderId) {
@@ -437,27 +427,22 @@
 			}
 		}
 
-		// Second pass: Tie child folders to their parents
 		for (const folder of folderList) {
 			if (folder.parent_id) {
-				// Ensure the parent folder is initialized if it doesn't exist
 				if (!folderMap[folder.parent_id]) {
-					folderMap[folder.parent_id] = {}; // Create a placeholder if not already present
+					folderMap[folder.parent_id] = {};
 				}
 
-				// Initialize childrenIds array if it doesn't exist and add the current folder id
 				folderMap[folder.parent_id].childrenIds = folderMap[folder.parent_id].childrenIds
 					? [...folderMap[folder.parent_id].childrenIds, folder.id]
 					: [folder.id];
 
-				// Recently updated folders get the front seats.
 				folderMap[folder.parent_id].childrenIds.sort((a, b) => {
 					return folderMap[b].updated_at - folderMap[a].updated_at;
 				});
 			}
 		}
 
-		// Merge shared folders into the same structure
 		for (const sf of sharedFolders) {
 			if (folderMap[sf.id]) {
 				folderMap[sf.id].showOwnerInfo = true;
@@ -466,7 +451,6 @@
 			folderMap[sf.id] = { ...sf, shared: true };
 		}
 
-		// Build parent-child relationships for shared folders
 		for (const sf of sharedFolders) {
 			if (folderMap[sf.id]?.shared && sf.parent_id && folderMap[sf.parent_id]) {
 				folderMap[sf.parent_id].childrenIds = folderMap[sf.parent_id].childrenIds
@@ -485,10 +469,8 @@
 			return;
 		}
 
-		// Check sibling names before adding another folder called "New folder".
 		const siblings = Object.values(folders).filter((folder) => folder.parent_id === parent_id);
 		if (siblings.find((folder) => folder.name.toLowerCase() === name.toLowerCase())) {
-			// Same name? Issue a numbered sequel.
 			let i = 1;
 			while (
 				siblings.find((folder) => folder.name.toLowerCase() === `${name} ${i}`.toLowerCase())
@@ -499,7 +481,6 @@
 			name = `${name} ${i}`;
 		}
 
-		// Add a dummy folder to the list to show the user that the folder is being created
 		const tempId = uuidv4();
 		folders = {
 			...folders,
@@ -523,13 +504,11 @@
 		});
 
 		if (res) {
-			// newFolderId = res.id;
 			await initFolders();
 			showFolders = true;
 		}
 	};
 
-	// Only fetch channels if the feature is enabled and user has permission
 	$: canUseChannels =
 		$config?.features?.enable_channels &&
 		($user?.role === 'admin' || ($user?.permissions?.features?.channels ?? true));
@@ -550,7 +529,6 @@
 	};
 
 	const initChatList = async () => {
-		// Mark the chat list as loading while tags, pinned notes, and chats refresh.
 		console.log('initChatList');
 		chatListReady = false;
 
@@ -709,7 +687,6 @@
 	const onDragOver = (e) => {
 		e.preventDefault();
 
-		// Check if a file is being draggedOver.
 		if (e.dataTransfer?.types?.includes('Files')) {
 			draggedOver = true;
 		} else {
@@ -723,19 +700,18 @@
 
 	const onDrop = async (e) => {
 		e.preventDefault();
-		console.log(e); // Log the drop event
+		console.log(e);
 
-		// Perform file drop check and handle it accordingly
 		if (e.dataTransfer?.files) {
 			const inputFiles = Array.from(e.dataTransfer?.files);
 
 			if (inputFiles && inputFiles.length > 0) {
-				console.log(inputFiles); // Log the dropped files
-				inputFilesHandler(inputFiles); // Handle the dropped files
+				console.log(inputFiles);
+				inputFilesHandler(inputFiles);
 			}
 		}
 
-		draggedOver = false; // Reset draggedOver status after drop
+		draggedOver = false;
 	};
 
 	const onKeyDown = (e) => {
@@ -876,7 +852,6 @@
 			showSidebar.subscribe(async (value) => {
 				localStorage.sidebar = value;
 
-				// nav element is not available on the first render
 				const navElement = document.getElementsByTagName('nav')[0];
 
 				if (navElement) {
@@ -910,7 +885,6 @@
 		socketInstance?.on('events', chatActiveEventHandler);
 
 		const unregisterFolderRefreshHandler = registerFolderRefreshHandler(async (folderId, chat) => {
-			// null refreshes the folder tree; undefined refreshes all folder chat lists.
 			if (folderId === null) {
 				return initFolders();
 			}
@@ -947,7 +921,6 @@
 		};
 	});
 
-	// Handler for chat events (defined outside onMount for proper cleanup)
 	const chatActiveEventHandler = async (event: {
 		chat_id: string;
 		message_id: string;
@@ -1374,8 +1347,6 @@
 		</div>
 	{/if}
 
-	<!-- {$i18n.t('New Folder')} -->
-	<!-- {$i18n.t('Pinned')} -->
 
 	{#if visible || !$mobile}
 		<div
@@ -1976,24 +1947,6 @@
 															: 'pt-4'} pb-1"
 													>
 														{$i18n.t(chat.time_range)}
-														<!-- localisation keys for time_range to be recognized from the i18next parser (so they don't get automatically removed):
-							{$i18n.t('Today')}
-							{$i18n.t('Yesterday')}
-							{$i18n.t('Previous 7 days')}
-							{$i18n.t('Previous 30 days')}
-							{$i18n.t('January')}
-							{$i18n.t('February')}
-							{$i18n.t('March')}
-							{$i18n.t('April')}
-							{$i18n.t('May')}
-							{$i18n.t('June')}
-							{$i18n.t('July')}
-							{$i18n.t('August')}
-							{$i18n.t('September')}
-							{$i18n.t('October')}
-							{$i18n.t('November')}
-							{$i18n.t('December')}
-							-->
 													</h3>
 												{/if}
 
