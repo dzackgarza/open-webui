@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { toast } from 'svelte-sonner';
+	import { later } from '$lib/cos';
 	import { onMount, tick, getContext, setContext } from 'svelte';
 	import type { AppLayoutContext } from '$lib/types';
 
@@ -329,7 +330,7 @@
 				} else if (shortcut === Shortcut.DELETE_CHAT) {
 					console.log('Shortcut triggered: DELETE_CHAT');
 					event.preventDefault();
-					chatElements('#delete-chat-button')[0]?.click();
+					toast.info(`${$i18n.t('Delete')}: ${later}`);
 				} else if (shortcut === Shortcut.OPEN_SETTINGS) {
 					console.log('Shortcut triggered: OPEN_SETTINGS');
 					event.preventDefault();

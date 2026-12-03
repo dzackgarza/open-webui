@@ -28,7 +28,7 @@
 
 	import { createPicker, getAuthToken } from '$lib/utils/google-drive-picker';
 	import { pickAndDownloadFiles } from '$lib/utils/onedrive-file-picker';
-	import { KokoroWorker } from '$lib/workers/KokoroWorker';
+	import { later } from '$lib/cos';
 
 	const dispatch = createEventDispatcher();
 
@@ -46,7 +46,6 @@
 		showTabs,
 		showSettings,
 		showFileNavDir,
-		TTSWorker,
 		chatTabRequest,
 		visibleControls,
 		imageModels,
@@ -179,7 +178,6 @@
 	export let contextCompactionEnabled = false;
 	export let embedded = false;
 	export let autofocus = true;
-	// Recorded audio goes to the host when given (note chats), otherwise it is attached to the message.
 	export let onRecordedAudio: ((file: File) => unknown) | null = null;
 	export let callActive = false;
 	export let callEnabled = true;
@@ -290,7 +288,6 @@
 				const directoryControl = controls.querySelector<HTMLElement>(
 					'[data-working-directory-control]'
 				);
-				// Measure all labels together so separate controls cannot compete for the same space.
 				for (const label of labels) label.style.display = '';
 				if (directoryControl) directoryControl.style.display = '';
 				machineControlsInMenu = controls.scrollWidth > controls.clientWidth;
@@ -336,7 +333,7 @@
 
 	let showValvesModal = false;
 	let showStatusPanel = false;
-	let selectedValvesType = 'tool'; // 'tool' or 'function'
+	let selectedValvesType = 'tool';
 	let selectedValvesItemId = null;
 	let showInputMenu = false;
 	let inputMenuTab = '';
@@ -347,7 +344,6 @@
 	}
 
 	let chatInputDraft: any;
-	// Approval mode is persisted in chat parameters and user settings, not input drafts.
 	$: chatInputDraft = {
 		prompt,
 		files: files
@@ -378,12 +374,10 @@
 	const inputVariableHandler = async (text: string): Promise<string> => {
 		inputVariables = extractInputVariables(text);
 
-		// No variables? return the original text immediately.
 		if (Object.keys(inputVariables).length === 0) {
 			return text;
 		}
 
-		// Show modal and wait for the user's input.
 		showInputVariablesModal = true;
 		return await new Promise<string>((resolve) => {
 			inputVariablesModalCallback = (variableValues) => {
@@ -490,7 +484,6 @@
 			const birthDate = sessionUser?.date_of_birth || '';
 
 			if (birthDate) {
-				// calculate age using date
 				const age = getAge(birthDate);
 				text = text.replaceAll('{{USER_AGE}}', age);
 			}
@@ -766,16 +759,12 @@
 	let audioRecordingDisplayMedia = false;
 
 	let isComposing = false;
-	// Safari has a bug where compositionend is not triggered correctly #16615
-	// when using the virtual keyboard on iOS.
 	let compositionEndedAt = -2e8;
 	const isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
 	function inOrNearComposition(event: Event) {
 		if (isComposing) {
 			return true;
 		}
-		// On Safari, ignore one keydown within 500 ms of compositionend so confirming IME text adds no newline.
-		// See https://www.stum.de/2016/06/24/handling-ime-events-in-javascript/.
 		if (isSafari && Math.abs(event.timeStamp - compositionEndedAt) < 500) {
 			compositionEndedAt = -2e8;
 			return true;
@@ -796,8 +785,6 @@
 	let showComparison = false;
 	let comparisonLoading = false;
 	let ComparisonModal: typeof import('../common/DiffEditorModal.svelte').default | null = null;
-	// Preserve the previous comparison description in the translation catalogs.
-	// $i18n.t('Uses the left working copy as your prompt.');
 	let comparisonTarget: {
 		chatId: string;
 		input: RichTextInput;
@@ -828,7 +815,6 @@
 			comparisonTarget?.content !== prompt
 		)
 			throw new Error($i18n.t('The prompt has changed. Reopen the comparison before applying.'));
-		// The editor's literal setter preserves mentions without expanding prompt variables.
 		if (text !== comparisonTarget.content) chatInputElement.setText(text);
 		void tick().then(() => focus());
 	};
@@ -906,7 +892,6 @@
 		modelCapabilitiesById
 	);
 
-	// With no machine yet, the menu still shows when the user may create one: it holds New machine.
 	let canCreateMachine = false;
 	$: if ($config?.features?.enable_tool_servers && $machines && !$machines.some((t) => t.id))
 		templatesApi('/connections')
@@ -985,7 +970,6 @@
 		if (filterIds.length !== selectedFilterIds.length) selectedFilterIds = filterIds;
 	}
 
-	// Disable code interpreter when a machine is active (mutually exclusive)
 	$: if ($selectedMachineId && codeInterpreterEnabled) {
 		codeInterpreterEnabled = false;
 	}
@@ -1000,38 +984,28 @@
 
 	const screenCaptureHandler = async () => {
 		try {
-			// Request screen media
 			const mediaStream = await navigator.mediaDevices.getDisplayMedia({
 				video: { cursor: 'never' },
 				audio: false
 			});
-			// Borrow a video element for the selected screen; this is a one-frame production.
 			const video = document.createElement('video');
 			video.srcObject = mediaStream;
-			// Ensure the video loads without affecting user experience or tab switching
 			await video.play();
-			// Match the canvas to the video; no surprise cropping in this photo booth.
 			const canvas = document.createElement('canvas');
 			canvas.width = video.videoWidth;
 			canvas.height = video.videoHeight;
-			// One frame, please. We are taking a screenshot, not directing a film.
 			const context = canvas.getContext('2d');
 			context.drawImage(video, 0, 0, canvas.width, canvas.height);
-			// Screenshot captured. Stop the tracks before this becomes a live broadcast.
 			mediaStream.getTracks().forEach((track) => track.stop());
 
-			// bring back focus to this current tab, so that the user can see the screen capture
 			window.focus();
 
-			// Convert the canvas to a Base64 image URL
 			const imageUrl = canvas.toDataURL('image/png');
 			const blob = await (await fetch(imageUrl)).blob();
 			const file = new File([blob], `screen-capture-${Date.now()}.png`, { type: 'image/png' });
 			inputFilesHandler([file]);
-			// Release the video stream reference; the photo booth is closed.
 			video.srcObject = null;
 		} catch (error) {
-			// Handle any errors (e.g., user cancels screen sharing)
 			console.error('Error capturing screen:', error);
 		}
 	};
@@ -1141,7 +1115,6 @@
 		}
 	};
 
-	// A file's tab offers its context only while the file is still here to be sent
 	const attachedFiles = writable<any[]>([]);
 	$: attachedFiles.set(files);
 	onDestroy(() => {
@@ -1174,8 +1147,6 @@
 			size: file.size,
 			error: '',
 			itemId: tempItemId,
-			// Stamp the user's default upload mode so the sent payload carries it;
-			// the per-file toggle in FileContextSwitch can still override it afterwards.
 			...($settings?.defaultUploadContext === 'full' ? { context: 'full' } : {}),
 			...itemData
 		};
@@ -1207,7 +1178,6 @@
 
 		if (!$temporary) {
 			try {
-				// If the file is an audio file, provide the language for STT.
 				let metadata = null;
 				if (
 					(file.type.startsWith('audio/') || file.type.startsWith('video/')) &&
@@ -1218,7 +1188,6 @@
 					};
 				}
 
-				// During the file upload, file content is automatically extracted.
 				const uploadedFile = await uploadFile(localStorage.token, file, metadata, process);
 
 				if (uploadedFile) {
@@ -1256,7 +1225,6 @@
 				onUpdate({ file: fileItem });
 			}
 		} else {
-			// If temporary chat is enabled, we just add the file to the list without uploading it.
 
 			const content = await extractContentFromFile(file).catch((error) => {
 				toast.error(
@@ -1282,7 +1250,7 @@
 				fileItem.status = 'uploaded';
 				fileItem.type = 'text';
 				fileItem.content = content;
-				fileItem.id = uuidv4(); // Temporary ID for the file
+				fileItem.id = uuidv4();
 
 				files = files;
 				onUpdate({ file: fileItem });
@@ -1337,27 +1305,22 @@
 				}
 
 				const compressImageHandler = async (imageUrl, settings = {}, config = {}) => {
-					// Quick shortcut so we don’t do unnecessary work.
 					const settingsCompression = settings?.imageCompression ?? false;
 					const configWidth = config?.file?.image_compression?.width ?? null;
 					const configHeight = config?.file?.image_compression?.height ?? null;
 
-					// If neither settings nor config wants compression, return original URL.
 					if (!settingsCompression && !configWidth && !configHeight) {
 						return imageUrl;
 					}
 
-					// Default to null (no compression unless set)
 					let width = null;
 					let height = null;
 
-					// If user/settings want compression, pick their preferred size.
 					if (settingsCompression) {
 						width = settings?.imageCompressionSize?.width ?? null;
 						height = settings?.imageCompressionSize?.height ?? null;
 					}
 
-					// Apply config limits as an upper bound if any
 					if (configWidth && (width === null || width > configWidth)) {
 						width = configWidth;
 					}
@@ -1365,7 +1328,6 @@
 						height = configHeight;
 					}
 
-					// Do the compression if required
 					if (width || height) {
 						return await compressImage(imageUrl, width, height);
 					}
@@ -1378,7 +1340,6 @@
 				reader.onload = async (event) => {
 					let imageUrl = event.target.result;
 
-					// Compress the image if settings or config require it
 					imageUrl = await compressImageHandler(imageUrl, $settings, $config);
 
 					if ($temporary) {
@@ -1417,7 +1378,6 @@
 		);
 
 		if (res) {
-			// The draft has become a note; session storage can stop keeping a spare.
 			sessionStorage.removeItem('chat-input');
 			goto(`/notes/${res.id}`);
 		}
@@ -1425,12 +1385,9 @@
 
 	const isAttachmentDrop = (event: DragEvent) => {
 		if (!(event.target instanceof Element)) return false;
-		// Areas with their own file drop, like a folder's Knowledge list, keep what lands on them.
 		if (event.target.closest('[data-file-drop-target]')) return false;
 		const composer = event.target.closest('[data-composer-id]');
 		if (composer) return composer.getAttribute('data-composer-id') === inputId;
-		// Files can land anywhere in this chat's dropzone. Sidebar items still target
-		// the composer so dragging a chat into a split panel keeps working.
 		return event.dataTransfer?.types.includes('Files') ?? false;
 	};
 	const onDragOver = (e: DragEvent) => {
@@ -1440,9 +1397,6 @@
 		}
 		e.preventDefault();
 
-		// Check if a file or a sidebar chat/folder item is being dragged.
-		// Use a custom MIME type to distinguish intentional drags from SortableJS reorder drags
-		// (e.g. Notes, Workspace, pinned Models), which also set 'text/plain'.
 		if (
 			e.dataTransfer?.types?.includes('Files') ||
 			e.dataTransfer?.types?.includes('application/x-machine-file') ||
@@ -1521,13 +1475,11 @@
 			return;
 		}
 
-		// Check if the dropped data is a sidebar chat, folder, note, or model item
 		const textData = e.dataTransfer?.getData('text/plain');
 		if (textData) {
 			try {
 				const data = JSON.parse(textData);
 				if (data.type === 'chat' && data.id) {
-					// Fetch the chat title so the attachment arrives with a name tag.
 					const chat = await getChatById(localStorage.token, data.id);
 					if (chat) {
 						const chatItem = {
@@ -1545,7 +1497,6 @@
 					e.stopPropagation();
 					return;
 				} else if (data.type === 'folder' && data.id) {
-					// Fetch the folder name; an ID alone makes a poor introduction.
 					const folder = await getFolderById(localStorage.token, data.id);
 					if (folder) {
 						const folderItem = {
@@ -1562,7 +1513,6 @@
 					e.stopPropagation();
 					return;
 				} else if (data.type === 'note' && data.id) {
-					// Fetch the note title before introducing it to the conversation.
 					const note = await getNoteById(localStorage.token, data.id);
 					if (note) {
 						const noteItem = {
@@ -1579,7 +1529,6 @@
 					e.stopPropagation();
 					return;
 				} else if (data.type === 'model' && data.id) {
-					// Find the model from the store and set as @-selected model
 					const model = ($models ?? []).find((m) => m.id === data.id);
 					if (model) {
 						atSelectedModel = model;
@@ -1589,7 +1538,6 @@
 					return;
 				}
 			} catch (_) {
-				// Not valid JSON — fall through to file handling
 			}
 		}
 
@@ -1618,7 +1566,6 @@
 		) {
 			e.preventDefault();
 			if (recording) {
-				// Confirm and stop recording
 				document
 					.getElementById(
 						inputId === 'chat-input'
@@ -1627,7 +1574,6 @@
 					)
 					?.click();
 			} else {
-				// Start recording (same logic as voice-input-button click)
 				document
 					.getElementById(
 						inputId === 'chat-input' ? 'voice-input-button' : `${inputId}-voice-input-button`
@@ -1889,7 +1835,6 @@
 				char: ':',
 				allowSpaces: false,
 				command: ({ editor, range, props }) => {
-					// Convert the Unicode hex codepoint (e.g. "1F44B") to the actual emoji character (👋)
 					const codepoint = props.id;
 					const emoji = codepoint
 						.split('-')
@@ -2096,7 +2041,6 @@
 						}}
 					/>
 
-					<!-- pb-2 matches the form's gap-1.5 + mb-0.5 below the composer card. -->
 					<div class={recording || audioRecording ? 'pb-2' : 'hidden'}>
 						<div class={recording ? '' : 'hidden'}>
 							<VoiceRecording
@@ -2180,14 +2124,12 @@
 							</div>
 						{/if}
 
-						<!-- Task list display -->
 						{#if isActive && chatTasks.length > 0}
 							<div class="mx-1">
 								<TaskList tasks={chatTasks} />
 							</div>
 						{/if}
 
-						<!-- Queued messages display -->
 						{#if messageQueue.length > 0}
 							<div
 								class="mb-1 mx-2 py-0.5 px-1.5 rounded-2xl bg-base-0 dark:bg-base-900/60 border border-base-100 dark:border-base-800/50 overflow-x-hidden overflow-y-auto max-h-[25vh]"
@@ -2348,7 +2290,6 @@
 												</div>
 											</div>
 										{:else}
-											<!-- A chat tab that has not started has no tab of its own to open beside -->
 											<FileItem
 												item={file}
 												name={file.name}
@@ -2365,7 +2306,6 @@
 													onAttachmentChange: () => (files = files)
 												}}
 												on:dismiss={async () => {
-													// Remove from UI state
 													files.splice(fileIdx, 1);
 													files = files;
 												}}
@@ -2468,7 +2408,7 @@
 													on:keydown={async (e) => {
 														e = e.detail.event;
 
-														const isCtrlPressed = e.ctrlKey || e.metaKey; // metaKey is for Cmd key on Mac
+														const isCtrlPressed = e.ctrlKey || e.metaKey;
 														const suggestionsContainerElement =
 															document.getElementById('suggestions-container');
 
@@ -2510,10 +2450,6 @@
 																	return;
 																}
 
-																// Uses keyCode '13' for Enter key for chinese/japanese keyboards.
-																//
-																// Depending on the user's settings, it will send the message
-																// either when Enter is pressed or when Ctrl+Enter is pressed.
 																const enterPressed =
 																	($settings?.ctrlEnterToSend ?? false)
 																		? (e.key === 'Enter' || e.keyCode === 13) &&
@@ -2697,7 +2633,6 @@
 											{/if}
 										</svelte:fragment>
 
-										<!-- Retired menu label: keep its translation. {$i18n.t('Integrations')} -->
 										<svelte:fragment slot="integrations">
 											{#if showWebSearchButton || showImageGenerationButton || showVideoGenerationButton || showCodeInterpreterButton || showToolsButton || showSkillsButton || (toggleFilters && toggleFilters.length > 0)}
 												<IntegrationsMenu
@@ -2983,7 +2918,6 @@
 											</Tooltip>
 										{/if}
 
-										<!-- Keep this instance mounted to measure the full labels even while the controls are in the menu. -->
 										{#if showMachineSelector}
 											<div data-machine-controls class="flex items-center gap-1.5 shrink-0">
 												<MachineMenu
@@ -3065,41 +2999,15 @@
 									{:else}
 										{#if !history?.currentId || history.messages[history.currentId]?.done == true}
 											{#if $_user?.role === 'admin' || ($_user?.permissions?.chat?.stt ?? true)}
-												<!-- {$i18n.t('Record voice')} -->
-												<Tooltip content={$i18n.t('Dictate')}>
+												<Tooltip content={`${$i18n.t('Dictate')}: ${later}`}>
 													<button
 														id={inputId === 'chat-input'
 															? 'voice-input-button'
 															: `${inputId}-voice-input-button`}
 														class=" text-base-600 dark:text-base-300 hover:text-base-700 dark:hover:text-base-200 transition rounded-full p-1.5 self-center mr-0.5"
 														type="button"
-														on:click={async () => {
-															try {
-																let stream = await navigator.mediaDevices
-																	.getUserMedia({ audio: true })
-																	.catch(function (err) {
-																		toast.error(
-																			$i18n.t(
-																				`Permission denied when accessing microphone: {{error}}`,
-																				{
-																					error: err
-																				}
-																			)
-																		);
-																		return null;
-																	});
-
-																if (stream) {
-																	recording = true;
-																	const tracks = stream.getTracks();
-																	tracks.forEach((track) => track.stop());
-																}
-																stream = null;
-															} catch {
-																toast.error($i18n.t('Permission denied when accessing microphone'));
-															}
-														}}
-														aria-label={$i18n.t('Voice Input')}
+														disabled
+														aria-label={`${$i18n.t('Dictate')}: ${later}`}
 													>
 														<Mic className="size-[1.125rem]" />
 													</button>
@@ -3109,71 +3017,13 @@
 
 										{#if callEnabled && !embedded && prompt === '' && files.length === 0 && showCallButton}
 											<div class=" flex items-center">
-												<!-- {$i18n.t('Call')} -->
-												<Tooltip
-													content={callActive ? $i18n.t('Call in progress') : $i18n.t('Voice mode')}
-												>
+												<Tooltip content={`${$i18n.t('Voice mode')}: ${later}`}>
 													<button
 														class=" bg-base-1000 text-base-0 hover:bg-base-900 dark:bg-base-0 dark:text-base-1000 dark:hover:bg-base-100 transition rounded-full p-[0.3125rem] self-center"
 														class:call-active={callActive}
 														type="button"
-														on:click={async () => {
-															if (callActive) {
-																voiceCall.set(true);
-																showTabs.set('voice');
-																return;
-															}
-															if (selectedModels.length > 1) {
-																toast.error($i18n.t('Select only one model to call'));
-
-																return;
-															}
-
-															if ($config?.audio?.realtime?.enabled) {
-																voiceCall.set(true);
-																showTabs.set(true);
-																return;
-															}
-
-															// check if user has access to getUserMedia
-															try {
-																let stream = await navigator.mediaDevices.getUserMedia({
-																	audio: true
-																});
-																// If the user grants the permission, proceed to show the call overlay
-
-																if (stream) {
-																	const tracks = stream.getTracks();
-																	tracks.forEach((track) => track.stop());
-																}
-
-																stream = null;
-
-																if ($settings.audio?.tts?.engine === 'browser-kokoro') {
-																	// If the user has not initialized the TTS worker, initialize it
-																	if (!$TTSWorker) {
-																		await TTSWorker.set(
-																			new KokoroWorker({
-																				dtype: $settings.audio?.tts?.engineConfig?.dtype ?? 'fp32'
-																			})
-																		);
-
-																		await $TTSWorker.init();
-																	}
-																}
-
-																voiceCall.set(true);
-																showTabs.set(true);
-															} catch (err) {
-																// If the user denies the permission or an error occurs, show an error message
-																toast.error(
-																	$i18n.t('Permission denied when accessing media devices')
-																);
-															}
-														}}
-														aria-label={callActive
-															? $i18n.t('Return to call')
-															: $i18n.t('Voice mode')}
+														disabled
+														aria-label={`${$i18n.t('Voice mode')}: ${later}`}
 													>
 														<Voice className="size-5" strokeWidth="2.5" />
 													</button>
@@ -3181,7 +3031,6 @@
 											</div>
 										{:else}
 											<div class=" flex items-center">
-												<!-- Preserve the former upload label for i18n extraction: $i18n.t('Waiting for upload...') -->
 												<Tooltip content={$i18n.t('Send message')}>
 													<button
 														id={inputId === 'chat-input'

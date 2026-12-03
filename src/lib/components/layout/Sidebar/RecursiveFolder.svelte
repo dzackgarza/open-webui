@@ -1,7 +1,4 @@
 <script context="module">
-	let closeActiveHoverPreview = null;
-	// Drag data can't be read until the drop
-	/** @type {string | null} */
 	let draggedFolderId = null;
 </script>
 
@@ -13,7 +10,6 @@
 	const dispatch = createEventDispatcher();
 
 	import DOMPurify from 'dompurify';
-	import { LinkPreview } from 'bits-ui';
 	import fileSaver from 'file-saver';
 	const { saveAs } = fileSaver;
 
@@ -75,7 +71,6 @@
 	import MoreHorizontal from './icons/MoreHorizontal.svelte';
 
 	import ChatItem from './ChatItem.svelte';
-	import FolderHoverPreview from './FolderHoverPreview.svelte';
 	import FolderMenu from './Folders/FolderMenu.svelte';
 	import DeleteConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 	import FolderModal from './Folders/FolderModal.svelte';
@@ -97,15 +92,12 @@
 
 	export let onDelete = () => {};
 	export let onItemMove = () => {};
-	/** @type {(id: string, targetId: string, position: 'before' | 'after') => void} */
 	export let onReorder = () => {};
 	export let onFolderUnreadCounts = () => {};
 
 	let folderElement;
-	/** @type {HTMLElement} */
 	let rowElement;
 
-	let openPreview = false;
 	let showFolderModal = false;
 	let showShareModal = false;
 	let edit = false;
@@ -116,21 +108,6 @@
 	let draggedOver = false;
 	let dropPosition = 'inside';
 	let dragged = false;
-
-	$: if ($mobile || edit || dragged || parentDragged || draggedOver || showFolderModal) {
-		openPreview = false;
-	}
-
-	const closeHoverPreview = () => {
-		if (openPreview) {
-			openPreview = false;
-		}
-	};
-
-	$: if (openPreview && closeActiveHoverPreview !== closeHoverPreview) {
-		closeActiveHoverPreview?.();
-		closeActiveHoverPreview = closeHoverPreview;
-	}
 
 	let name = '';
 
@@ -209,9 +186,7 @@
 
 	$: isWritable = !folders[folderId]?.shared || folders[folderId]?.permission === 'write';
 
-	/** @param {any} e */
 	const getDropPosition = (e) => {
-		// Only folders reorder, and shared folders keep their place
 		if (draggedFolderId && !folders[folderId]?.shared && rowElement.contains(e.target)) {
 			const rect = rowElement.getBoundingClientRect();
 			const offset = (e.clientY - rect.top) / rect.height;
@@ -242,15 +217,12 @@
 			console.log('Dropped on the Button');
 
 			if (e.dataTransfer.items && e.dataTransfer.items.length > 0) {
-				// Iterate over all items in the DataTransferItemList use functional programming
 				for (const item of Array.from(e.dataTransfer.items)) {
-					// If dropped items aren't files, reject them
 					if (item.kind === 'file') {
 						const file = item.getAsFile();
 						if (file && file.type === 'application/json') {
 							console.log('Dropped file is a JSON file!');
 
-							// Read the JSON file with FileReader
 							const reader = new FileReader();
 							reader.onload = async function (event) {
 								try {
@@ -265,7 +237,6 @@
 								}
 							};
 
-							// Start reading the file
 							reader.readAsText(file);
 						} else {
 							console.error('Only JSON file types are supported.');
@@ -273,7 +244,6 @@
 
 						console.log(file);
 					} else {
-						// Handle the drag-and-drop data for folders or chats (same as before)
 						const dataTransfer = e.dataTransfer.getData('text/plain');
 
 						try {
@@ -294,7 +264,6 @@
 								if (id === folderId) {
 									return;
 								}
-								// Move the folder
 								const res = await updateFolderParentIdById(localStorage.token, id, folderId).catch(
 									(error) => {
 										toast.error(`${error}`);
@@ -346,7 +315,6 @@
 								}
 
 								if (chat && chat.folder_id !== folderId) {
-									// Move the chat
 									const res = await updateChatFolderIdById(
 										localStorage.token,
 										chat.id,
@@ -373,8 +341,6 @@
 							console.log('Error parsing dataTransfer:', error);
 						}
 
-						// Only process the first non-file item; all share the same
-						// text/plain payload, so continuing would duplicate the move.
 						break;
 					}
 				}
@@ -405,7 +371,6 @@
 		event.stopPropagation();
 		event.dataTransfer.setDragImage(dragImage, 0, 0);
 
-		// Set the data to be transferred
 		event.dataTransfer.setData(
 			'text/plain',
 			JSON.stringify({
@@ -417,7 +382,7 @@
 
 		dragged = true;
 		draggedFolderId = folderId;
-		folderElement.style.opacity = '0.5'; // Optional: Visual cue to show it's being dragged
+		folderElement.style.opacity = '0.5';
 	};
 
 	const onDrag = (event) => {
@@ -430,20 +395,27 @@
 	const onDragEnd = (event) => {
 		event.stopPropagation();
 
-		folderElement.style.opacity = '1'; // Reset visual cue after drag
+		folderElement.style.opacity = '1';
 		dragged = false;
 		draggedFolderId = null;
 	};
 
+	const reveal = (event) => {
+		if (event.detail !== folderId) return;
+		open = true;
+		rowElement?.scrollIntoView({ block: 'center' });
+	};
+
 	onMount(async () => {
+		window.addEventListener('cos-project', reveal);
 		open = folders[folderId].is_expanded;
 		folderRegistry[folderId] = {
 			setFolderItems,
-			setChatActive: /** @param {string} id */ (id) => {
+			setChatActive: (id) => {
 				const found = chats?.some((chat) => chat.id === id) ?? false;
 				return found;
 			},
-			setChatReadAt: /** @param {string} id */ (id) => {
+			setChatReadAt: (id) => {
 				const found = chats?.some((chat) => chat.id === id) ?? false;
 				return found;
 			},
@@ -454,11 +426,8 @@
 			folderElement.addEventListener('drop', onDrop);
 			folderElement.addEventListener('dragleave', onDragLeave);
 
-			// Event listener for when dragging starts
 			folderElement.addEventListener('dragstart', onDragStart);
-			// Event listener for when dragging occurs (optional)
 			folderElement.addEventListener('drag', onDrag);
-			// Event listener for when dragging ends
 			folderElement.addEventListener('dragend', onDragEnd);
 		}
 
@@ -471,10 +440,7 @@
 
 	onDestroy(() => {
 		delete folderRegistry[folderId];
-
-		if (closeActiveHoverPreview === closeHoverPreview) {
-			closeActiveHoverPreview = null;
-		}
+		window.removeEventListener('cos-project', reveal);
 
 		if (folderElement) {
 			folderElement.removeEventListener('dragover', onDragOver);
@@ -533,7 +499,6 @@
 				folders[folderId].data = data;
 			}
 
-			// toast.success($i18n.t('Folder name updated successfully'));
 			toast.success($i18n.t('Folder updated successfully'));
 
 			if ($selectedFolder?.id === folderId) {
@@ -570,7 +535,6 @@
 		}, 500);
 	};
 
-	/** @type {import('$lib/stores/folderStates').FolderChat[] | null} */
 	let chats = null;
 	let chatsPage = 1;
 	let hasMoreChats = false;
@@ -721,9 +685,6 @@
 	}}
 >
 	<div class=" text-sm text-base-700 dark:text-base-300 flex-1 line-clamp-3 mb-2">
-		<!-- {$i18n.t('This will delete <strong>{{NAME}}</strong> and <strong>all its contents</strong>.', {
-				NAME: folders[folderId].name
-			})} -->
 
 		{$i18n.t(`Are you sure you want to delete "{{NAME}}"?`, {
 			NAME: folders[folderId].name
@@ -768,12 +729,7 @@
 	</DragGhost>
 {/if}
 
-<div
-	bind:this={folderElement}
-	class="relative {className}"
-	role="listitem"
-	draggable={!folders[folderId]?.shared}
->
+<div bind:this={folderElement} class="relative {className}" role="listitem">
 	{#if draggedOver && dropPosition === 'inside'}
 		<div
 			class="pointer-events-none absolute inset-0 z-50 touch-none bg-base-1000/[0.02] ring-1 ring-inset ring-base-1000/10 dark:bg-base-0/[0.02] dark:ring-base-0/10"
@@ -857,8 +813,6 @@
 							type="text"
 							bind:value={name}
 							on:blur={(e) => {
-								// Opening the folder focuses its composer while a rename is in progress.
-								// A composer the user pressed is active; one focused by the page is not.
 								const input = e.currentTarget;
 								const composer = e.relatedTarget?.closest('[data-composer-id]');
 								if (composer && !composer.matches(':active')) {
@@ -870,11 +824,9 @@
 								edit = false;
 							}}
 							on:click={(e) => {
-								// Prevent accidental collapse toggling when clicking inside input
 								e.stopPropagation();
 							}}
 							on:mousedown={(e) => {
-								// Prevent accidental collapse toggling when clicking inside input
 								e.stopPropagation();
 							}}
 							on:keydown={(e) => {
@@ -885,60 +837,20 @@
 							class="w-full h-full pr-6 bg-transparent outline-hidden"
 						/>
 					{:else}
-						<LinkPreview.Root
-							openDelay={300}
-							closeDelay={0}
-							disabled={$mobile || dragged || parentDragged || draggedOver}
-							bind:open={openPreview}
+						<button
+							type="button"
+							class="flex min-w-0 flex-1 self-stretch -my-1 -ms-1.5 ps-1.5 items-center gap-1.5 pr-6 text-start"
+							aria-expanded={open}
+							on:click={(e) => {
+								e.stopPropagation();
+								open = !open;
+								isExpandedUpdateDebounceHandler();
+							}}
 						>
-							<LinkPreview.Trigger
-								href={`/folders/${folderId}`}
-								draggable="false"
-								class="flex min-w-0 flex-1 self-stretch -my-1 -ms-1.5 ps-1.5 items-center gap-1.5 pr-6"
-								ondblclick={(e) => {
-									if (!isWritable || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-									renameHandler();
-								}}
-								onclick={(e) => {
-									openPreview = false;
-									e.stopPropagation();
-									if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-									e.preventDefault();
-									// A double click's second click only renames.
-									if (e.detail < 2) openFolderHandler();
-								}}
-								onkeydown={(e) => {
-									if (e.currentTarget !== e.target) return;
-									if (e.key === ' ' && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
-										e.preventDefault();
-										openFolderHandler();
-									}
-								}}
-							>
-								<div class="min-w-0 truncate">
-									{folders[folderId].name}
-								</div>
-
-								{#if !folders[folderId]?.shared && (folders[folderId]?.unread_count ?? 0) > 0}
-									<div
-										class="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-md bg-sky-500/10 px-1 text-[0.625rem] font-semibold leading-4 text-sky-600 dark:bg-sky-400/10 dark:text-sky-300"
-										title={$i18n.t('Unread or waiting for approval')}
-									>
-										{formatUnreadCount(folders[folderId].unread_count)}
-									</div>
-								{/if}
-							</LinkPreview.Trigger>
-							{#if openPreview}
-								<FolderHoverPreview
-									folder={folders[folderId]}
-									{isWritable}
-									onEdit={() => {
-										openPreview = false;
-										showFolderModal = true;
-									}}
-								/>
-							{/if}
-						</LinkPreview.Root>
+							<div class="min-w-0 truncate">
+								{folders[folderId].name}
+							</div>
+						</button>
 					{/if}
 				</div>
 
@@ -946,38 +858,8 @@
 					<div
 						class="absolute z-10 right-2 hover-reveal pointer-coarse:opacity-100! pointer-coarse:pointer-events-auto! self-center flex items-center dark:text-base-300"
 						role="presentation"
-						on:pointerdown={() => (openPreview = false)}
 					>
-						<FolderMenu
-							onNewChat={async () => {
-								if ($selectedFolder?.id !== folderId) await openFolderHandler();
-								if ($page.params.folderId === folderId || $selectedFolder?.id === folderId)
-									chatTabRequest.set({ folderId });
-								if ($mobile) showSidebar.set(false);
-							}}
-							onNewNote={($config?.features?.enable_notes ?? false) &&
-							($user?.role === 'admin' || ($user?.permissions?.features?.notes ?? true))
-								? newNoteHandler
-								: null}
-							onEdit={() => {
-								showFolderModal = true;
-							}}
-							onDelete={() => {
-								showDeleteConfirm = true;
-							}}
-							onExport={() => {
-								exportHandler();
-							}}
-							onCreateSubFolder={() => {
-								createSubFolderParentId = folderId;
-								showCreateSubFolderModal = true;
-							}}
-							onMarkAllRead={markAllReadHandler}
-							onShare={$user?.role === 'admin' ||
-							(folders[folderId]?.user_id === $user?.id && $user?.permissions?.sharing?.folders)
-								? () => (showShareModal = true)
-								: null}
-						>
+						<FolderMenu>
 							<div
 								class="flex size-5 items-center justify-center self-center dark:hover:text-base-0 transition m-0 touch-auto"
 							>
@@ -1042,7 +924,7 @@
 
 					{#if chats !== null && chats.length === 0 && !chatsLoading}
 						<div class="px-2 py-0.5 text-[0.6875rem] text-base-400 dark:text-base-600">
-							{$i18n.t('No chats')}
+							{$i18n.t('This project has no chats in the local copy.')}
 						</div>
 					{/if}
 
@@ -1058,16 +940,7 @@
 										lastReadAt={chat.last_read_at}
 										active={chat.active ?? false}
 										pendingApproval={chat.pending_approval ?? false}
-										ownerName={chat.owner_name ?? null}
-										participants={chat.participants ?? []}
-										ownerUserId={folders[folderId]?.showOwnerInfo ||
-										folders[folderId]?.shared ||
-										chat.user_id !== $user?.id
-											? chat.user_id
-											: null}
-										readonly={chat.user_id !== $user?.id}
-										canMove={folders[folderId]?.user_id === $user?.id}
-										canRename={folders[folderId]?.user_id === $user?.id}
+										inProject
 										{shiftKey}
 										onReadStateChange={applyReadState}
 										on:change={(e) => {

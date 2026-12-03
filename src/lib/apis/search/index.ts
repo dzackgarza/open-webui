@@ -1,6 +1,6 @@
 import { WEBUI_API_BASE_URL } from '$lib/constants';
 
-export type SearchKind = 'chat' | 'message' | 'note';
+export type SearchKind = 'chat' | 'message' | 'note' | 'project';
 export type SearchResult = {
 	id: string;
 	kind: SearchKind;
@@ -12,10 +12,12 @@ export type SearchResult = {
 	updated_at: number;
 	shared: boolean;
 	pinned: boolean;
+	archived: boolean;
 };
 export type SearchScope = { id: string; name: string; kind: 'folder' | 'channel' };
 export type SearchResponse = {
 	items: SearchResult[];
+	note: string | null;
 	has_more: boolean;
 	scopes: SearchScope[];
 	kinds: SearchKind[];

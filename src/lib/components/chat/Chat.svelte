@@ -11,7 +11,7 @@
 	} from '$lib/utils/contextUsage';
 	import { v4 as uuidv4 } from 'uuid';
 	import { toast } from 'svelte-sonner';
-	import { local } from '$lib/cos';
+	import { draftOf, keepDraft, local, storedDraft } from '$lib/cos';
 
 	import { getContext, onDestroy, onMount, tick } from 'svelte';
 	import { fade } from 'svelte/transition';
@@ -2407,7 +2407,6 @@
 		};
 	});
 
-
 	const uploadGoogleDriveFile = async (fileData) => {
 		console.log('Starting uploadGoogleDriveFile with:', {
 			id: fileData.id,
@@ -3008,7 +3007,6 @@
 		artifacts.set(contents);
 	};
 
-
 	const openCallOverlay = () => {
 		if (isShared) return;
 
@@ -3193,7 +3191,10 @@
 		const input = preserveInput ? { prompt, files, controls: getChatInputControls() } : null;
 		prompt = '';
 		files = [];
-		const chatInputPrompt = (await restoreChatInput(sessionStorage.getItem(getChatInputKey())))
+		const chatInputPrompt = (await restoreChatInput(
+			sessionStorage.getItem(getChatInputKey()) ??
+				(await storedDraft(draftOf(null, getChatInputKey())))
+		))
 			? prompt
 			: null;
 		if (input) files = [...input.files, ...files];
@@ -3535,7 +3536,8 @@
 					}
 					if (signal.aborted) return;
 					const restored = await restoreChatInput(
-						sessionStorage.getItem(getChatInputKey(chatIdProp))
+						sessionStorage.getItem(getChatInputKey(chatIdProp)) ??
+							(await storedDraft(draftOf(chatIdProp, getChatInputKey(chatIdProp))))
 					);
 					const chatInputPrompt = restored ? prompt : null;
 					if (signal.aborted) return;
@@ -4184,7 +4186,6 @@
 		bridge?.update();
 	};
 
-
 	const submitPrompt = async (
 		inputContent: string,
 		inputFiles: any[],
@@ -4813,7 +4814,11 @@
 		}
 
 		try {
-			await local('/api/send', { conversationId: $chatId, parentId: history.currentId, text: userPrompt });
+			await local('/api/send', {
+				conversationId: $chatId,
+				parentId: history.currentId,
+				text: userPrompt
+			});
 		} catch (error) {
 			if (!(error instanceof Error)) throw error;
 			toast.error(error.message);
@@ -5772,7 +5777,10 @@
 
 		if (draft.prompt !== null && draft.prompt.length < MAX_DRAFT_LENGTH) {
 			const key = getChatInputKey(chatId);
-			const write = () => sessionStorage.setItem(key, JSON.stringify(draft));
+			const write = () => {
+				sessionStorage.setItem(key, JSON.stringify(draft));
+				keepDraft(draftOf(chatId, key), draft.prompt);
+			};
 			if (debounce) {
 				saveDraftTimeout = setTimeout(write, 500);
 			} else {
@@ -5809,6 +5817,7 @@
 			clearTimeout(saveDraftTimeout);
 		}
 		await sessionStorage.removeItem(getChatInputKey(chatId));
+		keepDraft(draftOf(chatId, getChatInputKey(chatId)), '');
 	};
 
 	const moveChatHandler = async (chatId, folderId) => {
@@ -6472,8 +6481,7 @@
 
 									<div
 										class="absolute bottom-1 text-xs text-base-500 text-center line-clamp-1 right-0 left-0"
-									>
-									</div>
+									></div>
 								</div>
 							{/if}
 						{:else if embedded}

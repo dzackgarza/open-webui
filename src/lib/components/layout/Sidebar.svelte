@@ -129,6 +129,16 @@
 	import ConfirmDialog from '../common/ConfirmDialog.svelte';
 	import MoreHorizontalIcon from './Sidebar/icons/MoreHorizontal.svelte';
 	import MobileSwipePanel from '../common/MobileSwipePanel.svelte';
+	import Unavailable from './Sidebar/Unavailable.svelte';
+	import GridIcon from '../icons/Grid.svelte';
+	import CubeIcon from '../icons/Cube.svelte';
+	import GlobeAltIcon from '../icons/GlobeAlt.svelte';
+	import ChartBarIcon from '../icons/ChartBar.svelte';
+	import ChatBubbleDottedIcon from '../icons/ChatBubbleDotted.svelte';
+	import BellIcon from '../icons/Bell.svelte';
+	import SparklesIcon from './Sidebar/icons/Sparkles.svelte';
+	import PlusIcon from './Sidebar/icons/Plus.svelte';
+	import { local } from '$lib/cos';
 
 	const DEFAULT_PINNED_ITEMS = ['notes', 'workspace'];
 
@@ -266,23 +276,44 @@
 	let showChatsMenu = false;
 	$: chatListMenus = [
 		{
-			label: $i18n.t('Status'),
-			key: 'status',
+			label: $i18n.t('Organisation'),
+			key: 'organisation',
 			choices: [
-				{ value: 'active', label: $i18n.t('Active') },
-				{ value: 'archived', label: $i18n.t('Archived') },
-				{ value: 'all', label: $i18n.t('All') }
+				{ value: 'project', label: $i18n.t('By project') },
+				{ value: 'list', label: $i18n.t('In one list') }
 			]
 		},
 		{
-			label: $i18n.t('Sort by'),
-			key: 'sortBy',
+			label: $i18n.t('Sort'),
+			key: 'sort',
 			choices: [
-				{ value: 'updated_at', label: $i18n.t('Last activity') },
-				{ value: 'created_at', label: $i18n.t('Created') }
+				{ value: 'updated', label: $i18n.t('Last updated') },
+				{ value: 'manual', label: $i18n.t('Manual order'), unavailable: true }
+			]
+		},
+		{
+			label: $i18n.t('Filter'),
+			key: 'filter',
+			choices: [
+				{ value: 'all', label: $i18n.t('All') },
+				{ value: 'work', label: $i18n.t('Work'), unavailable: true },
+				{ value: 'chat', label: $i18n.t('Chat'), unavailable: true },
+				{ value: 'project', label: $i18n.t('Project chats'), unavailable: true }
 			]
 		}
 	] as const;
+
+	let listState: { known: number; completeListAt: string | null } | null = null;
+	const readListState = async () => {
+		const { chats: counts, completeListAt } = await local('/api/account');
+		listState = {
+			known: counts.reduce((sum: number, row: { n: number }) => sum + row.n, 0),
+			completeListAt
+		};
+	};
+	const revealProject = () => {
+		showFolders = true;
+	};
 
 	let folders: Record<string, any> = {};
 	type SelectedSidebarFolder = { id: string } | null;
@@ -331,71 +362,6 @@
 		}
 
 		folderRegistry[folder.id]?.setFolderItems?.(false, false);
-	};
-
-	$: pinnedItems = $settings?.pinnedMenuItems ?? DEFAULT_PINNED_ITEMS;
-
-	$: isMenuItemVisible = (id) => {
-		switch (id) {
-			case 'notes':
-				return (
-					($config?.features?.enable_notes ?? false) &&
-					($user?.role === 'admin' || ($user?.permissions?.features?.notes ?? true))
-				);
-			case 'workspace':
-				return (
-					$user?.role === 'admin' ||
-					$user?.permissions?.workspace?.models ||
-					$user?.permissions?.workspace?.knowledge ||
-					$user?.permissions?.workspace?.prompts ||
-					$user?.permissions?.workspace?.tools ||
-					$user?.permissions?.workspace?.skills
-				);
-			case 'automations':
-				return (
-					$config?.features?.enable_automations &&
-					($user?.role === 'admin' || $user?.permissions?.features?.automations)
-				);
-			case 'calendar':
-				return (
-					$config?.features?.enable_calendar &&
-					($user?.role === 'admin' || $user?.permissions?.features?.calendar)
-				);
-			case 'playground':
-				return $user?.role === 'admin';
-			default:
-				return false;
-		}
-	};
-
-	const getMenuItemMeta = (id) => {
-		const items = {
-			notes: { label: $i18n.t('Notes'), href: '/notes', iconType: 'note' },
-			workspace: { label: $i18n.t('Workspace'), href: '/workspace', iconType: 'workspace' },
-			automations: { label: $i18n.t('Automations'), href: '/automations', iconType: 'automations' },
-			calendar: { label: $i18n.t('Calendar'), href: '/calendar', iconType: 'calendar' },
-			playground: { label: $i18n.t('Playground'), href: '/playground', iconType: 'playground' }
-		};
-		return items[id];
-	};
-
-	const initPinnedMenuSortable = () => {
-		const el = document.getElementById('pinned-menu-items-list');
-		if (el && !$mobile) {
-			new Sortable(el, {
-				animation: 150,
-				onUpdate: async (event) => {
-					const itemId = event.item.dataset.id;
-					const newIndex = event.newIndex;
-					const current = [...pinnedItems];
-					const oldIndex = current.indexOf(itemId);
-					current.splice(oldIndex, 1);
-					current.splice(newIndex, 0, itemId);
-					settings.set({ ...$settings, pinnedMenuItems: current });
-					await updateUserSettings(localStorage.token, { ui: { pinnedMenuItems: current } });
-				}
-			});
-		}
 	};
 
 	$: initSelectedFolderChats($selectedFolder as SelectedSidebarFolder);
@@ -607,23 +573,6 @@
 			for (const folder of Object.values(folderRegistry)) {
 				folder?.setChatReadAt?.(data.chat_id, data.last_read_at);
 			}
-		}
-	};
-
-	const markAllChatsReadHandler = async () => {
-		const res = await markChatsRead(localStorage.token).catch((error) => {
-			toast.error(`${error}`);
-			return null;
-		});
-		if (!res) return;
-
-		showChatsMenu = false;
-		if (res.folder_unread_counts) {
-			applyFolderUnreadCounts(res.folder_unread_counts);
-		}
-		setAllChatsRead();
-		for (const folder of Object.values(folderRegistry)) {
-			folder?.setAllChatsRead?.();
 		}
 	};
 
@@ -869,6 +818,8 @@
 		];
 
 		window.addEventListener('cos-list', initChatList);
+		window.addEventListener('cos-list', readListState);
+		window.addEventListener('cos-project', revealProject);
 		window.addEventListener('keydown', onKeyDown);
 		window.addEventListener('keyup', onKeyUp);
 
@@ -898,12 +849,14 @@
 		});
 
 		await tick();
-		await initSidebarData();
-		initPinnedMenuSortable();
+		await Promise.all([initSidebarData(), readListState()]);
 
 		return () => {
 			unsubscribers.forEach((unsubscriber) => unsubscriber());
 
+			window.removeEventListener('cos-list', initChatList);
+			window.removeEventListener('cos-list', readListState);
+			window.removeEventListener('cos-project', revealProject);
 			window.removeEventListener('keydown', onKeyDown);
 			window.removeEventListener('keyup', onKeyUp);
 
@@ -1041,15 +994,6 @@
 
 		if (appLayout?.initNewChat) await appLayout.initNewChat({ preserveTabs: true });
 		else await goto('/');
-	};
-
-	const itemClickHandler = async () => {
-		selectedChatId = null;
-		chatId.set('');
-
-		closeMobileSidebar();
-
-		await tick();
 	};
 
 	const isWindows = /Windows/i.test(navigator.userAgent);
@@ -1267,51 +1211,35 @@
 						</Tooltip>
 					</div>
 
-					{#each pinnedItems as itemId (itemId)}
-						{@const meta = getMenuItemMeta(itemId)}
-						{#if meta && isMenuItemVisible(itemId)}
-							<div class="">
-								<Tooltip content={$i18n.t(meta.label)} placement="right">
-									<a
-										class=" cursor-pointer flex size-8 items-center justify-center transition group"
-										href={meta.href}
-										on:click={async (e) => {
-											e.stopImmediatePropagation();
-											e.preventDefault();
-											goto(meta.href);
-											itemClickHandler();
-										}}
-										draggable="true"
-										aria-label={$i18n.t(meta.label)}
-									>
-										<div
-											class="self-center flex size-[calc(30px*var(--app-text-scale,1))] items-center justify-center rounded-lg transition group-hover:bg-base-100 dark:group-hover:bg-base-900"
-										>
-											{#if itemId === 'notes'}
-												<NotesIcon className="size-4" strokeWidth="1.5" />
-											{:else if itemId === 'workspace'}
-												<WorkspaceIcon className="size-4" strokeWidth="1.5" />
-											{:else if itemId === 'automations'}
-												<ClockIcon className="size-4" strokeWidth="1.5" />
-											{:else if itemId === 'calendar'}
-												<CalendarIcon className="size-4" strokeWidth="1.5" />
-											{:else if itemId === 'playground'}
-												<CodeIcon className="size-4" strokeWidth="1.5" />
-											{/if}
-										</div>
-									</a>
-								</Tooltip>
-							</div>
-						{/if}
-					{/each}
+					<Unavailable variant="icon" label={$i18n.t('Space')}
+						><GridIcon className="size-4" strokeWidth="1.5" /></Unavailable
+					>
+					<Unavailable variant="icon" label={$i18n.t('Scheduled')}
+						><ClockIcon className="size-4" strokeWidth="1.5" /></Unavailable
+					>
+					<Unavailable variant="icon" label={$i18n.t('Plugins')}
+						><CubeIcon className="size-4" strokeWidth="1.5" /></Unavailable
+					>
+					<Unavailable variant="icon" label={$i18n.t('Explore')}
+						><SparklesIcon className="size-4" strokeWidth="1.5" /></Unavailable
+					>
+					<Unavailable variant="icon" label={$i18n.t('Sites')}
+						><GlobeAltIcon className="size-4" strokeWidth="1.5" /></Unavailable
+					>
 				</div>
 			</div>
 
 			<div>
+				<Unavailable
+					variant="icon"
+					label={$i18n.t('Usage')}
+					reason={$i18n.t('The local service does not read usage')}
+					><ChartBarIcon className="size-4" strokeWidth="1.5" /></Unavailable
+				>
 				<div>
 					<div class=" flex justify-center items-center">
 						{#if $user !== undefined && $user !== null}
-							<UserMenu role={$user?.role} profile={$config?.features?.enable_user_status ?? true}>
+							<UserMenu>
 								<button
 									type="button"
 									class=" cursor-pointer flex size-8.5 items-center justify-center transition group"
@@ -1347,7 +1275,6 @@
 			</div>
 		</div>
 	{/if}
-
 
 	{#if visible || !$mobile}
 		<div
@@ -1467,27 +1394,6 @@
 				>
 					<div class="pb-1">
 						<div class="px-1 flex justify-center text-base-700 dark:text-base-300">
-							<a
-								id="sidebar-new-chat-button"
-								class="group grow flex items-center space-x-2 rounded-xl px-2 py-1.5 hover:bg-base-100 dark:hover:bg-base-900 transition outline-none"
-								href="/"
-								draggable="false"
-								on:click={newChatHandler}
-								aria-label={$i18n.t('New Chat')}
-							>
-								<div class="self-center flex size-4 shrink-0 items-center justify-center">
-									<EditPencilIcon className="size-4" strokeWidth="1.5" />
-								</div>
-
-								<div class="flex flex-1 self-center translate-y-[0.5px]">
-									<div class=" self-center text-[0.8125rem] leading-5">{$i18n.t('New Chat')}</div>
-								</div>
-
-								<HotkeyHint name="newChat" className=" hover-reveal " />
-							</a>
-						</div>
-
-						<div class="px-1 flex justify-center text-base-700 dark:text-base-300">
 							<button
 								id="sidebar-search-button"
 								class="group grow flex items-center space-x-2 rounded-xl px-2 py-1.5 hover:bg-base-100 dark:hover:bg-base-900 transition outline-none"
@@ -1508,45 +1414,39 @@
 							</button>
 						</div>
 
-						<div id="pinned-menu-items-list">
-							{#each pinnedItems as itemId (itemId)}
-								{@const meta = getMenuItemMeta(itemId)}
-								{#if meta && isMenuItemVisible(itemId)}
-									<div
-										class="px-1 flex justify-center text-base-700 dark:text-base-300"
-										data-id={itemId}
-									>
-										<a
-											id="sidebar-{itemId}-button"
-											class="grow flex items-center space-x-2 rounded-xl px-2 py-1.5 transition hover:bg-base-100 dark:hover:bg-base-900"
-											href={meta.href}
-											on:click={itemClickHandler}
-											draggable="true"
-											aria-label={$i18n.t(meta.label)}
-										>
-											<div class="self-center flex size-4 shrink-0 items-center justify-center">
-												{#if itemId === 'notes'}
-													<NotesIcon className="size-4" strokeWidth="1.5" />
-												{:else if itemId === 'workspace'}
-													<WorkspaceIcon className="size-4" strokeWidth="1.5" />
-												{:else if itemId === 'automations'}
-													<ClockIcon className="size-4" strokeWidth="1.5" />
-												{:else if itemId === 'calendar'}
-													<CalendarIcon className="size-4" strokeWidth="1.5" />
-												{:else if itemId === 'playground'}
-													<CodeIcon className="size-4" strokeWidth="1.5" />
-												{/if}
-											</div>
+						<div class="px-1 flex justify-center text-base-700 dark:text-base-300">
+							<a
+								id="sidebar-new-chat-button"
+								class="group grow flex items-center space-x-2 rounded-xl px-2 py-1.5 hover:bg-base-100 dark:hover:bg-base-900 transition outline-none"
+								href="/"
+								draggable="false"
+								on:click={newChatHandler}
+								aria-label={$i18n.t('New Chat')}
+							>
+								<div class="self-center flex size-4 shrink-0 items-center justify-center">
+									<EditPencilIcon className="size-4" strokeWidth="1.5" />
+								</div>
 
-											<div class="flex self-center translate-y-[0.5px]">
-												<div class=" self-center text-[0.8125rem] leading-5">
-													{$i18n.t(meta.label)}
-												</div>
-											</div>
-										</a>
-									</div>
-								{/if}
-							{/each}
+								<div class="flex flex-1 self-center translate-y-[0.5px]">
+									<div class=" self-center text-[0.8125rem] leading-5">{$i18n.t('New Chat')}</div>
+								</div>
+
+								<HotkeyHint name="newChat" className=" hover-reveal " />
+							</a>
+						</div>
+
+						<div class="px-1 flex text-base-700 dark:text-base-300">
+							<Unavailable variant="row" label={$i18n.t('Dot')}
+								><ChatBubbleDottedIcon className="size-4" strokeWidth="1.5" /></Unavailable
+							>
+						</div>
+						<div class="px-1 flex text-base-700 dark:text-base-300">
+							<Unavailable
+								variant="row"
+								label={$i18n.t('Activity')}
+								reason={$i18n.t('Not yet available (T031)')}
+								><BellIcon className="size-4" strokeWidth="1.5" /></Unavailable
+							>
 						</div>
 					</div>
 
@@ -1616,11 +1516,8 @@
 						<SidebarSection
 							id="sidebar-folders"
 							bind:open={showFolders}
-							name={$i18n.t('Folders')}
-							onAdd={() => {
-								showCreateFolderModal = true;
-							}}
-							onAddLabel={$i18n.t('New Folder')}
+							name={$i18n.t('Projects')}
+							dragAndDrop={false}
 							on:drop={async (e) => {
 								const { type, id, item } = e.detail;
 
@@ -1643,6 +1540,11 @@
 								}
 							}}
 						>
+							<svelte:fragment slot="action">
+								<Unavailable variant="icon" label={$i18n.t('New project')}
+									><PlusIcon className="size-3.5" /></Unavailable
+								>
+							</svelte:fragment>
 							<Folders
 								bind:folderRegistry
 								{folders}
@@ -1676,7 +1578,8 @@
 
 					<SidebarSection
 						id="sidebar-chats"
-						name={$i18n.t('Chats')}
+						name={$i18n.t('Recents')}
+						dragAndDrop={false}
 						on:change={async (e) => {
 							selectedFolder.set(null);
 						}}
@@ -1759,11 +1662,11 @@
 					>
 						<svelte:fragment slot="action">
 							<Dropdown bind:show={showChatsMenu} align="start">
-								<Tooltip content={$i18n.t('More')}>
+								<Tooltip content={$i18n.t('Chat sidebar options')}>
 									<button
 										type="button"
 										class="flex items-center justify-center w-7 h-7 rounded-lg text-base-300 hover:text-base-500 dark:text-base-600 dark:hover:text-base-400 transition-colors duration-100"
-										aria-label={$i18n.t('More')}
+										aria-label={$i18n.t('Chat sidebar options')}
 									>
 										<MoreHorizontalIcon className="size-3.5" strokeWidth="2" />
 									</button>
@@ -1794,35 +1697,33 @@
 													/>
 												</button>
 												{#each menu.choices as choice (choice.value)}
-													<button
-														type="button"
-														role="menuitemradio"
-														aria-checked={choice.value === current?.value}
-														on:click={() => {
-															showChatsMenu = false;
-															if (choice.value !== current?.value) {
-																setChatListView(localStorage.token, {
-																	[menu.key]: choice.value
-																});
-															}
-														}}
-													>
-														<span class="flex-1 text-left">{choice.label}</span>
-														{#if choice.value === current?.value}<CheckIcon
-																className="size-3! shrink-0"
-															/>{/if}
-													</button>
+													{#if 'unavailable' in choice}
+														<Unavailable label={choice.label} />
+													{:else}
+														<button
+															type="button"
+															role="menuitemradio"
+															aria-checked={choice.value === current?.value}
+															on:click={() => {
+																showChatsMenu = false;
+																if (choice.value !== current?.value) {
+																	setChatListView(localStorage.token, {
+																		[menu.key]: choice.value
+																	});
+																}
+															}}
+														>
+															<span class="flex-1 text-left">{choice.label}</span>
+															{#if choice.value === current?.value}<CheckIcon
+																	className="size-3! shrink-0"
+																/>{/if}
+														</button>
+													{/if}
 												{/each}
 											</DropdownSub>
 										{/each}
 										<hr class="border-base-50/30 dark:border-base-800/30" />
-										<button
-											class="flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-[0.8125rem] select-none cursor-pointer hover:bg-base-100 dark:hover:bg-base-900"
-											on:click={markAllChatsReadHandler}
-										>
-											<CheckIcon className="size-3.5" />
-											<div class="flex items-center">{$i18n.t('Mark all as read')}</div>
-										</button>
+										<Unavailable label={$i18n.t('Select')} />
 									</DropdownMenu>
 								</div>
 							</Dropdown>
@@ -1940,17 +1841,6 @@
 									<div role="list">
 										{#each $chats as chat, idx (`chat-${chat?.id ?? idx}`)}
 											<div role="listitem">
-												{#if idx === 0 || (idx > 0 && chat.time_range !== $chats[idx - 1].time_range)}
-													<h3
-														class="w-full pl-2.5 text-xs text-base-500 dark:text-base-500 font-normal {idx ===
-														0
-															? ''
-															: 'pt-4'} pb-1"
-													>
-														{$i18n.t(chat.time_range)}
-													</h3>
-												{/if}
-
 												<ChatItem
 													className=""
 													id={chat.id}
@@ -1982,6 +1872,28 @@
 										{/each}
 									</div>
 
+									{#if listState && $chats.length === 0 && $pinnedChats.length === 0}
+										<div class="px-2.5 py-1 text-xs text-base-500">
+											<p>{$i18n.t('The local copy has no chats.')}</p>
+											<button
+												type="button"
+												class="mt-1 underline underline-offset-2"
+												on:click={() => local('/api/sync', { scope: 'list' })}
+												>{$i18n.t('Synchronize')}</button
+											>
+										</div>
+									{:else if listState && allChatsLoaded}
+										<div class="px-2.5 pt-2 pb-1 text-[0.6875rem] text-base-400 dark:text-base-500">
+											{listState.completeListAt
+												? $i18n.t('Every list page is read. Last list read: {{time}}.', {
+														time: new Date(listState.completeListAt).toLocaleString()
+													})
+												: $i18n.t(
+														'{{known}} chats are known; more are not yet read from ChatGPT.',
+														{ known: listState.known }
+													)}
+										</div>
+									{/if}
 									{#if chatListReady && !allChatsLoaded}
 										<Loader
 											on:visible={(e) => {
@@ -2022,29 +1934,26 @@
 							>
 							<div class="flex items-center gap-0.5">
 								{#if $visibleControls['chat.archive']}
-									<Tooltip content={$i18n.t('Archive')}>
+									<Tooltip
+										content={`${$i18n.t('Archive')}: ${$i18n.t('Not yet available (T013)')}`}
+									>
 										<button
 											type="button"
 											aria-label={$i18n.t('Archive selected chats')}
-											disabled={$selectionBusy}
+											disabled
 											class="flex size-6 items-center justify-center rounded-md hover:bg-base-100 hover:text-base-900 dark:hover:bg-base-900 dark:hover:text-base-100 disabled:opacity-40"
-											on:click={() => applySelectedChatAction('archive', [...$selectedChatIds])}
 										>
 											<ArchiveBoxIcon className="size-3.5" strokeWidth="1.7" />
 										</button>
 									</Tooltip>
 								{/if}
 								{#if canDeleteChats}
-									<Tooltip content={$i18n.t('Delete')}>
+									<Tooltip content={`${$i18n.t('Delete')}: ${$i18n.t('Not yet available (T013)')}`}>
 										<button
 											type="button"
 											aria-label={$i18n.t('Delete selected chats')}
-											disabled={$selectionBusy}
+											disabled
 											class="flex size-6 items-center justify-center rounded-md hover:bg-base-100 hover:text-base-900 dark:hover:bg-base-900 dark:hover:text-base-100 disabled:opacity-40"
-											on:click={() => {
-												deleteSelectedIds = [...$selectedChatIds];
-												showDeleteSelectedConfirm = true;
-											}}
 										>
 											<GarbageBinIcon className="size-3.5" strokeWidth="1.7" />
 										</button>
@@ -2069,11 +1978,7 @@
 					></div>
 					<div class="flex flex-col">
 						{#if $user !== undefined && $user !== null}
-							<UserMenu
-								role={$user?.role}
-								profile={$config?.features?.enable_user_status ?? true}
-								className="w-[calc(var(--sidebar-width)-1rem)]"
-							>
+							<UserMenu className="w-[calc(var(--sidebar-width)-1rem)]">
 								<button
 									type="button"
 									class=" flex items-center rounded-xl py-1.5 px-1.5 w-full hover:bg-base-100 dark:hover:bg-base-900 transition"

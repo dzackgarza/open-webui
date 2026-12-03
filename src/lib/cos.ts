@@ -1,6 +1,15 @@
 import { writable } from 'svelte/store';
+import { chatId as openChat } from '$lib/stores';
 
-type Summary = { id: string; title: string; updatedAt: string; fragment?: string | null };
+type Summary = {
+	id: string;
+	title: string;
+	updatedAt: string;
+	projectId: string | null;
+	archived: boolean;
+	fragment?: string | null;
+};
+type Project = { id: string; name: string };
 type Body = {
 	id: string;
 	title: string | null;
@@ -23,6 +32,31 @@ export const local = async (path: string, body?: object) => {
 	return value;
 };
 
+export const later = 'Not yet available (T013)';
+
+let started = false;
+openChat.subscribe((id) => {
+	if (started && id) localStorage.cosLastChat = id;
+	if (started && !id) localStorage.removeItem('cosLastChat');
+	started = true;
+});
+const chatId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+const savedDrafts = new Map<string, string>();
+export const draftOf = (chat: string | null, key: string) =>
+	chat && chatId.test(chat) ? chat : key === 'chat-input' ? 'new' : null;
+export const keepDraft = (chat: string | null, text: string) => {
+	if (!chat || (savedDrafts.get(chat) ?? '') === text) return;
+	savedDrafts.set(chat, text);
+	void local('/api/draft', { chat, text });
+};
+export const storedDraft = async (chat: string | null) => {
+	if (!chat) return null;
+	const { draft } = await local(`/api/draft?chat=${chat}`);
+	savedDrafts.set(chat, draft?.text ?? '');
+	return draft ? JSON.stringify({ prompt: draft.text }) : null;
+};
+
 export const freshness = writable<Record<string, { state: string; readAt: string | null }>>({});
 const waiting = new Map<string, (state: string) => void>();
 new EventSource(`/api/events?key=${nonce}`).onmessage = ({ data }) => {
@@ -31,17 +65,19 @@ new EventSource(`/api/events?key=${nonce}`).onmessage = ({ data }) => {
 		waiting.get(event.id)?.(event.state);
 		window.dispatchEvent(new CustomEvent('cos-chat', { detail: event }));
 	}
-	if (event.kind === 'list' || event.kind === 'snapshot') window.dispatchEvent(new Event('cos-list'));
+	if (event.kind === 'list' || event.kind === 'snapshot')
+		window.dispatchEvent(new Event('cos-list'));
 	if (event.kind === 'upstream' || event.kind === 'sync')
 		window.dispatchEvent(new CustomEvent('cos-upstream', { detail: event }));
 };
 const at = (time: string) => new Date(time).toLocaleString();
 export const refusal: Record<string, string> = {
-	limited: 'ChatGPT limits full reads of chats now. The banner gives the time. Open this chat again after it.',
+	limited:
+		'ChatGPT limits full reads of chats now. The banner gives the time. Open this chat again after it.',
 	'too long': 'ChatGPT refused to give this chat: it is too long for one read.',
 	refused: 'ChatGPT refused this chat. The activity log has the answer.',
 	inaccessible: 'ChatGPT refused this chat. The activity log has the answer.',
-	confirmedRemoved: 'This chat is removed on the server.',
+	confirmedRemoved: 'Removed on the server, or the id is not of this account.',
 	absent: 'ChatGPT has not given this chat yet.'
 };
 const stored = async (id: string) => {
@@ -65,7 +101,12 @@ const operation = async (action: { kind: string; id: string; title?: string }) =
 	const result = await local('/api/operation', action);
 	if (result.state === 'refused') throw new Error(`${result.reason}. The chat did not change.`);
 	const { title, archived } = await local(`/api/status?id=${action.id}`);
-	return { id: action.id, title: action.title ?? title, archived, chat: { title: action.title ?? title } };
+	return {
+		id: action.id,
+		title: action.title ?? title,
+		archived,
+		chat: { title: action.title ?? title }
+	};
 };
 
 const row = ({ id, title, updatedAt, fragment }: Summary) => {
@@ -146,7 +187,11 @@ const routes: [string, RegExp, Answer][] = [
 	[
 		'GET',
 		/^\/api\/v1\/chats\/$/,
-		(query) => list('/api/list?pinned=false&project=none', query.get('page'))
+		(query) =>
+			list(
+				`/api/list?pinned=false${query.get('organisation') === 'list' ? '' : '&project=none'}`,
+				query.get('page')
+			)
 	],
 	[
 		'GET',
@@ -174,7 +219,13 @@ const routes: [string, RegExp, Answer][] = [
 							? `Rate-limited: ChatGPT limits full reads of chats until ${at(upstream.historyLimitedUntil)}. Cached chats are readable.`
 							: null;
 			if (state)
-				banners.unshift({ id: 'cos-upstream', type: 'warning', content: state, dismissible: false, timestamp: 0 });
+				banners.unshift({
+					id: 'cos-upstream',
+					type: 'warning',
+					content: state,
+					dismissible: false,
+					timestamp: 0
+				});
 			return banners;
 		}
 	],
@@ -188,21 +239,85 @@ const routes: [string, RegExp, Answer][] = [
 		'GET',
 		/^\/api\/v1\/search$/,
 		async (query) => {
-			const text = query.get('q');
-			const found = text ? await local(`/api/search?q=${encodeURIComponent(text)}`) : { items: [] };
-			const items = found.items.map((item: Summary) => ({
-				...row(item),
-				kind: 'chat',
-				preview: item.fragment,
-				url: `/c/${item.id}`
-			}));
-			return { items, has_more: false, scopes: [], kinds: ['chat'] };
+			const text = query.get('q')!.trim();
+			const kind = query.get('kind');
+			const result = (item: { id: string; kind: string; title: string; context: string }) => ({
+				snippet: '',
+				preview: '',
+				url: item.kind === 'chat' ? `/c/${item.id}` : '',
+				updated_at: 0,
+				shared: false,
+				pinned: false,
+				archived: false,
+				...item
+			});
+			const kinds = ['chat', 'project'];
+			const id = /^(?:https:\/\/chatgpt\.com\/c\/)?([0-9a-f-]{36})\/?$/.exec(text)?.[1];
+			if (id && chatId.test(id)) {
+				const title = 'Open the chat with this id';
+				return {
+					items: [result({ id, kind: 'chat', title, context: id })],
+					has_more: false,
+					scopes: [],
+					kinds
+				};
+			}
+			const [found, { items: projects }, { chats }] = await Promise.all([
+				local(`/api/search?q=${encodeURIComponent(text)}`),
+				local('/api/projects'),
+				local('/api/account')
+			]);
+			const name = (id: string | null) =>
+				projects.find((project: Project) => project.id === id)?.name ?? '';
+			const items = [
+				...(kind === 'project'
+					? []
+					: found.items.map((item: Summary) => ({
+							...result({
+								id: item.id,
+								kind: 'chat',
+								title: item.title,
+								context: name(item.projectId)
+							}),
+							snippet: item.fragment ?? '',
+							updated_at: Date.parse(item.updatedAt) / 1000,
+							archived: item.archived
+						}))),
+				...(kind === 'chat'
+					? []
+					: projects
+							.filter((project: Project) => project.name.toLowerCase().includes(text.toLowerCase()))
+							.map((project: Project) =>
+								result({ id: project.id, kind: 'project', title: project.name, context: 'Project' })
+							))
+			];
+			const count = (state?: string) =>
+				chats
+					.filter((row: { state: string }) => !state || row.state === state)
+					.reduce((sum: number, row: { n: number }) => sum + row.n, 0);
+			const note = count('absent')
+				? `Text search covers only the ${count() - count('absent')} of ${count()} chats whose text the local copy holds.`
+				: null;
+			return { items, has_more: false, scopes: [], kinds, note };
 		}
 	],
 	[
 		'GET',
 		/^\/api\/v1\/chats\/folder\/([^/]+)\/list$/,
 		(query, id) => list(`/api/project?id=${id}`, query.get('page'))
+	],
+	[
+		'GET',
+		/^\/api\/v1\/folders\/([^/]+)\/shared\/chats$/,
+		async (query, id) => {
+			const page = Number(query.get('page') ?? 1);
+			const listed = await local(`/api/project?id=${id}&offset=${(page - 1) * 100}`);
+			return {
+				chats: listed.items.map(row),
+				total: listed.total,
+				has_more: listed.nextOffset !== null
+			};
+		}
 	],
 	[
 		'GET',
@@ -214,29 +329,38 @@ const routes: [string, RegExp, Answer][] = [
 				parent_id: null
 			}))
 	],
-	['POST', /^\/api\/v1\/(auths\/update\/timezone|chats\/[^/]+\/view)$/, () => ({})],
+	[
+		'POST',
+		/^\/api\/v1\/(auths\/update\/timezone|chats\/[^/]+\/view|folders\/[^/]+\/update\/expanded)$/,
+		() => ({})
+	],
+	[
+		'GET',
+		/^\/api\/v1\/chats\/([0-9a-f-]{36})\/pinned$/,
+		async (_query, id) => (await local(`/api/status?id=${id}`)).pinned
+	],
 	['GET', /^\/api\/v1\/chats\/[^/]+\/view$/, () => ({ state: null })],
 	[
 		'POST',
 		/^\/api\/v1\/chats\/([0-9a-f-]{36})$/,
-		async (_query, id, body) => operation({ kind: 'rename', id, title: JSON.parse(body).chat.title })
+		async (_query, id, body) =>
+			operation({ kind: 'rename', id, title: JSON.parse(body).chat.title })
 	],
 	[
 		'POST',
 		/^\/api\/v1\/chats\/([0-9a-f-]{36})\/archive$/,
 		async (_query, id) =>
-			operation({ kind: (await local(`/api/status?id=${id}`)).archived ? 'unarchive' : 'archive', id })
+			operation({
+				kind: (await local(`/api/status?id=${id}`)).archived ? 'unarchive' : 'archive',
+				id
+			})
 	],
 	[
 		'GET',
 		/^\/api\/v1\/(folders\/active|folders\/shared|tools\/|functions\/|skills\/|chats\/all\/tags|chats\/[^/]+\/children)$/,
 		() => []
 	],
-	[
-		'GET',
-		/^\/api\/v1\/chats\/([0-9a-f-]{36})$/,
-		async (_query, id) => chat(await stored(id))
-	]
+	['GET', /^\/api\/v1\/chats\/([0-9a-f-]{36})$/, async (_query, id) => chat(await stored(id))]
 ];
 
 window.fetch = async (input, init) => {

@@ -1,7 +1,5 @@
 <script lang="ts">
 	// @ts-ignore
-	import fileSaver from 'file-saver';
-	const { saveAs } = fileSaver;
 
 	import dayjs from 'dayjs';
 	import calendar from 'dayjs/plugin/calendar';
@@ -12,20 +10,13 @@
 	import { goto } from '$app/navigation';
 	import { toast } from 'svelte-sonner';
 	import { updateFolderChatLists } from '$lib/stores/folderStates';
-	import { closeChatTabs } from '$lib/stores/chatViewStates';
 
-	import {
-		archiveChatById,
-		deleteChatById,
-		getAllArchivedChats,
-		getArchivedChatCount,
-		getArchivedChatList,
-		unarchiveAllChats
-	} from '$lib/apis/chats';
-	import { chatId, showSettings, user, visibleControls } from '$lib/stores';
-	import { refreshChatList, refreshSidebar } from '$lib/stores/chatList';
+	import { archiveChatById, getArchivedChatCount, getArchivedChatList } from '$lib/apis/chats';
+	import { later } from '$lib/cos';
+	import Unavailable from '$lib/components/layout/Sidebar/Unavailable.svelte';
+	import { showSettings, user, visibleControls } from '$lib/stores';
+	import { refreshChatList } from '$lib/stores/chatList';
 	import { formatNumber } from '$lib/utils';
-	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
 	import DropdownMenu from '$lib/components/common/DropdownMenu.svelte';
 	import Loader from '$lib/components/common/Loader.svelte';
@@ -33,7 +24,6 @@
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import ChevronDown from '$lib/components/icons/ChevronDown.svelte';
 	import ChevronUp from '$lib/components/icons/ChevronUp.svelte';
-	import Download from '$lib/components/icons/Download.svelte';
 	import Search from '$lib/components/icons/Search.svelte';
 	import Trash from '$lib/components/icons/Trash.svelte';
 	import UndoAction from '$lib/components/icons/UndoAction.svelte';
@@ -44,7 +34,6 @@
 
 	const i18n: Writable<any> = getContext('i18n');
 
-	let loading = false;
 	let chatList: any[] | null = null;
 	let chatCount: number | null = null;
 	let page = 1;
@@ -59,10 +48,6 @@
 	let chatListLoading = false;
 	let searchDebounceTimeout: ReturnType<typeof setTimeout> | null = null;
 	let searchController: AbortController;
-
-	let selectedChatId: string | null = null;
-	let showDeleteConfirmDialog = false;
-	let showUnarchiveAllConfirmDialog = false;
 
 	const getFilter = () => ({
 		...(query ? { query } : {}),
@@ -127,14 +112,6 @@
 		await loadChats();
 	};
 
-	const exportChatsHandler = async () => {
-		const chats = await getAllArchivedChats(localStorage.token);
-		const blob = new Blob([JSON.stringify(chats)], {
-			type: 'application/json'
-		});
-		saveAs(blob, `${$i18n.t('archived-chat-export')}-${Date.now()}.json`);
-	};
-
 	const unarchiveHandler = async (id: string) => {
 		const restored = await archiveChatById(localStorage.token, id).catch((error) => {
 			toast.error(`${error}`);
@@ -148,66 +125,12 @@
 		await refreshChatList(localStorage.token, { refreshPinned: true });
 	};
 
-	const deleteHandler = async () => {
-		if (!selectedChatId) return;
-
-		const id = selectedChatId;
-		const deleted = await deleteChatById(localStorage.token, id).catch((error) => {
-			toast.error(`${error}`);
-		});
-		if (!deleted) return;
-		updateFolderChatLists({ id }, undefined, true);
-		closeChatTabs(id);
-
-		chatList = chatList?.filter((chat) => chat.id !== id) ?? null;
-		if (chatCount !== null) chatCount -= 1;
-		selectedChatId = null;
-
-		if ($chatId === id) {
-			await goto('/');
-			chatId.set('');
-		}
-
-		await refreshChatList(localStorage.token);
-	};
-
-	const unarchiveAllHandler = async () => {
-		loading = true;
-		try {
-			const success = await unarchiveAllChats(localStorage.token);
-			if (!success) return;
-			toast.success($i18n.t('All chats have been unarchived.'));
-			await loadChats();
-			await refreshSidebar(localStorage.token);
-		} catch (error) {
-			toast.error(`${error}`);
-		} finally {
-			loading = false;
-		}
-	};
-
 	onMount(loadChats);
 	onDestroy(() => {
 		searchController?.abort();
 		if (searchDebounceTimeout) clearTimeout(searchDebounceTimeout);
 	});
 </script>
-
-<ConfirmDialog
-	bind:show={showDeleteConfirmDialog}
-	on:confirm={() => {
-		if (selectedChatId) withListFocus(chatListElement, selectedChatId, deleteHandler, searchInput);
-	}}
-/>
-
-<ConfirmDialog
-	bind:show={showUnarchiveAllConfirmDialog}
-	message={$i18n.t('Are you sure you want to unarchive all archived chats?')}
-	confirmLabel={$i18n.t('settings.personal.archivedChats.unarchiveAll.label')}
-	on:confirm={() => {
-		unarchiveAllHandler();
-	}}
-/>
 
 <div
 	bind:this={chatListElement}
@@ -234,8 +157,9 @@
 				class="min-w-0 flex-1 bg-transparent py-0.5 text-xs text-base-700 outline-hidden placeholder:text-base-300 dark:text-base-300 dark:placeholder:text-base-700"
 				bind:value={query}
 				on:input={searchHandler}
+				disabled
 				aria-label={$i18n.t('Search Chats')}
-				placeholder={$i18n.t('Search')}
+				placeholder={$i18n.t('Archived chats are found by the Search dialog')}
 				maxlength="500"
 			/>
 			{#if query}
@@ -267,40 +191,10 @@
 			</Tooltip>
 
 			<div slot="content">
-				<DropdownMenu className="min-w-[10.625rem] shadow-sm">
-					{#if $visibleControls['chat.archive']}
-						<button
-							class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-lg bg-transparent px-2 text-xs hover:text-base-900 disabled:cursor-default disabled:opacity-30 dark:hover:text-base-100"
-							disabled={loading || chatCount === 0}
-							type="button"
-							on:click={() => {
-								showUnarchiveAllConfirmDialog = true;
-							}}
-						>
-							{#if loading}
-								<Spinner className="size-3.5 shrink-0" />
-							{:else}
-								<UndoAction className="size-3.5 shrink-0" strokeWidth="1.5" />
-							{/if}
-							<div class="min-w-0 flex-1 truncate text-left">
-								{$i18n.t('settings.personal.archivedChats.unarchiveAll.label')}
-							</div>
-						</button>
-					{/if}
-
-					{#if $user?.role === 'admin' || ($user?.permissions?.chat?.export ?? true)}
-						<button
-							class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-lg bg-transparent px-2 text-xs hover:text-base-900 disabled:cursor-default disabled:opacity-30 dark:hover:text-base-100"
-							disabled={loading || chatCount === 0}
-							type="button"
-							on:click={exportChatsHandler}
-						>
-							<Download className="size-3.5 shrink-0" strokeWidth="1.5" />
-							<div class="min-w-0 flex-1 truncate text-left">
-								{$i18n.t('settings.personal.archivedChats.exportArchivedChats.label')}
-							</div>
-						</button>
-					{/if}
+				<DropdownMenu className="min-w-[15rem] shadow-sm">
+					<Unavailable label={$i18n.t('settings.personal.archivedChats.unarchiveAll.label')}
+						><UndoAction className="size-3.5 shrink-0" strokeWidth="1.5" /></Unavailable
+					>
 				</DropdownMenu>
 			</div>
 		</Dropdown>
@@ -437,16 +331,13 @@
 									</Tooltip>
 								{/if}
 								{#if $user?.role === 'admin' || ($user?.permissions?.chat?.delete ?? true)}
-									<Tooltip content={$i18n.t('Delete Chat')}>
+									<Tooltip content={`${$i18n.t('Delete Chat')}: ${later}`}>
 										<button
+											disabled
 											class="rounded-lg p-1 text-base-400 transition-colors hover:text-base-700 dark:text-base-600 dark:hover:text-base-300"
 											type="button"
 											data-focus-row={$visibleControls['chat.archive'] ? undefined : chat.id}
 											aria-label={$i18n.t('Delete Chat')}
-											on:click={() => {
-												selectedChatId = chat.id;
-												showDeleteConfirmDialog = true;
-											}}
 										>
 											<Trash className="size-3.5" strokeWidth="1.5" />
 										</button>

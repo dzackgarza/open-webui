@@ -205,8 +205,7 @@ export const getChatList = async (
 	include_pinned: boolean = false,
 	include_folders: boolean = false,
 	view: {
-		sortBy?: 'updated_at' | 'created_at';
-		status?: 'active' | 'archived' | 'all';
+		organisation?: 'project' | 'list';
 		limit?: number;
 	} = {}
 ) => {
@@ -221,12 +220,8 @@ export const getChatList = async (
 		searchParams.append('limit', `${view.limit}`);
 	}
 
-	if (view.sortBy) {
-		searchParams.append('sort_by', view.sortBy);
-	}
-
-	if (view.status) {
-		searchParams.append('status', view.status);
+	if (view.organisation) {
+		searchParams.append('organisation', view.organisation);
 	}
 
 	if (include_folders) {
@@ -266,11 +261,7 @@ export const getChatList = async (
 		return [];
 	}
 
-	// Date headings follow the date the list is sorted by.
-	return res.map((chat) => ({
-		...chat,
-		time_range: getTimeRange(view.sortBy === 'created_at' ? chat.created_at : chat.updated_at)
-	}));
+	return res;
 };
 
 export const getChatListByUserId = async (
@@ -493,7 +484,6 @@ export const getAllChats = async (token: string) => {
 
 		buffer += decoder.decode(value, { stream: true });
 		const lines = buffer.split('\n');
-		// Keep the last potentially incomplete line in the buffer
 		buffer = lines.pop() ?? '';
 
 		for (const line of lines) {
@@ -504,7 +494,6 @@ export const getAllChats = async (token: string) => {
 		}
 	}
 
-	// Process any remaining data in the buffer
 	const remaining = buffer.trim();
 	if (remaining) {
 		chats.push(JSON.parse(remaining));
