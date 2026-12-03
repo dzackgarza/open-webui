@@ -36,6 +36,8 @@ type Upstream = {
 	session: string;
 	since: string | null;
 	historyLimitedUntil: string | null;
+	sendBlockedUntil: string | null;
+	quotaReachedUntil: string | null;
 };
 type Answer = (query: URLSearchParams, id: string, body: string) => unknown;
 
@@ -92,10 +94,30 @@ export const banner = derived([link, upstream, clock], ([$link, $upstream, now])
 					? `Full reads are limited until ${hhmm(until)}; cached chats are readable; sends are not affected.`
 					: `Full reads were limited until ${hhmm(until)}; not known since ${hhmm(until)}; cached chats are readable; sends are not affected.`
 		};
+	const send = $upstream.sendBlockedUntil;
+	if (send)
+		return {
+			name: 'Sending blocked',
+			text:
+				Date.parse(send) > now
+					? `The account cannot send until ${hhmm(send)}; reads are not affected.`
+					: `The account could not send until ${hhmm(send)}; not known since ${hhmm(send)}; reads are not affected.`
+		};
+	const quota = $upstream.quotaReachedUntil;
+	if (quota)
+		return {
+			name: 'Quota reached',
+			text:
+				Date.parse(quota) > now
+					? `A quota window of the account is used up until its reset time ${hhmm(quota)}; reads are not affected.`
+					: `A quota window of the account was used up until its reset time ${hhmm(quota)}; not known since ${hhmm(quota)}; reads are not affected.`
+		};
 	return null;
 });
 export const mutationReason = derived(banner, ($banner) =>
-	$banner ? `${$banner.name}: ${$banner.text}` : null
+	$banner && $banner.name !== 'Sending blocked' && $banner.name !== 'Quota reached'
+		? `${$banner.name}: ${$banner.text}`
+		: null
 );
 export const blocked = derived(banner, ($banner) =>
 	$banner && $banner.name !== 'Rate-limited' ? `${$banner.name}: ${$banner.text}` : null
