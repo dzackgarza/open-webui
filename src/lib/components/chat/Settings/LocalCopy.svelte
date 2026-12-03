@@ -11,6 +11,7 @@
 		| 'cos_account'
 		| 'cos_usage'
 		| 'cos_personalization'
+		| 'cos_shared'
 		| 'cos_cache'
 		| 'cos_sync'
 		| 'cos_log';
@@ -25,6 +26,7 @@
 		accountReadAt: string | null;
 		windows: { usedPercent: number; resetAt: string; seconds: number | null }[];
 		usageReadAt: string | null;
+		accountError: string | null;
 	};
 	type Account = {
 		account: string;
@@ -51,6 +53,7 @@
 		cos_account: 'Account',
 		cos_usage: 'Usage',
 		cos_personalization: 'Personalization',
+		cos_shared: 'Shared links',
 		cos_cache: 'Cache',
 		cos_sync: 'Synchronize',
 		cos_log: 'Activity log'
@@ -223,6 +226,12 @@
 				{#if blocked}
 					<p class="text-xs text-base-500">Refresh is disabled. {blocked}</p>
 				{/if}
+				{#if account?.upstream.accountError}
+					<p id="cos-account-error" class="text-xs text-red-600 dark:text-red-400" role="alert">
+						The last read from ChatGPT failed: {account.upstream.accountError.replace(/\.$/, '')}. The values below are
+						from the last read that succeeded. {blocked ? '' : 'Refresh reads them again.'}
+					</p>
+				{/if}
 				{#if group === 'cos_account'}
 					<UserSettingRow label="Account">
 						<span class="text-xs text-base-700 dark:text-base-300">{account?.account ?? 'Not read'}</span>
@@ -282,6 +291,12 @@
 						<button type="button" class={button} disabled title={later}>{later}</button>
 					</UserSettingRow>
 				{/each}
+			</UserSettingSection>
+		{:else if group === 'cos_shared'}
+			<UserSettingSection first>
+				<UserSettingRow label="Shared links">
+					<button type="button" class={button} disabled title={later}>{later}</button>
+				</UserSettingRow>
 			</UserSettingSection>
 		{:else if group === 'cos_cache'}
 			<UserSettingSection first title="Cached chats by state, read at {at(readAt)}; size {account ? `${Math.round(account.cacheBytes / 1048576)} MB` : 'not read'}">

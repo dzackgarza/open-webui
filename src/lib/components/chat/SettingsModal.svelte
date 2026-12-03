@@ -12,12 +12,11 @@
 	import { config, mobile, settings, user } from '$lib/stores';
 	import type { SettingsModalRequest } from '$lib/stores';
 	import { getUserSettings, updateUserSettings } from '$lib/apis/users';
-	import { getBackendConfig, getModels as _getModels } from '$lib/apis';
+	import { getBackendConfig } from '$lib/apis';
 
 	import Modal from '../common/Modal.svelte';
 	import About from './Settings/About.svelte';
 	import General from './Settings/General.svelte';
-	import Interface from './Settings/Interface.svelte';
 	import Notifications from './Settings/Notifications.svelte';
 	import Shortcuts from './Settings/Shortcuts.svelte';
 	import Audio from './Settings/Audio.svelte';
@@ -33,7 +32,6 @@
 	import InfoCircle from '../icons/InfoCircle.svelte';
 	import Face from '../icons/Face.svelte';
 	import AppNotification from '../icons/AppNotification.svelte';
-	import AdjustmentsHorizontal from '../icons/AdjustmentsHorizontal.svelte';
 	import ArchiveBox from '../icons/ArchiveBox.svelte';
 	import ChevronLeft from '../icons/ChevronLeft.svelte';
 	import Keyboard from '../icons/Keyboard.svelte';
@@ -137,7 +135,6 @@
 
 	$: personalSettingGroups = {
 		general: $i18n.t('Basics'),
-		interface: $i18n.t('Basics'),
 		notifications: $i18n.t('Basics'),
 		shortcuts: $i18n.t('Basics'),
 		connections: $i18n.t('Services'),
@@ -147,6 +144,7 @@
 		data_controls: $i18n.t('Data'),
 		usage: $i18n.t('Data'),
 		archived_chats: $i18n.t('Data'),
+		cos_shared: $i18n.t('Data'),
 		cos_cache: $i18n.t('Data'),
 		cos_sync: $i18n.t('Data'),
 		cos_log: $i18n.t('Data'),
@@ -193,12 +191,6 @@
 			searchPrefixes: ['settings.personal.general.']
 		},
 		{
-			id: 'interface',
-			titleKey: 'settings.personal.interface.title',
-			title: $i18n.t('settings.personal.interface.title'),
-			searchPrefixes: ['settings.personal.interface.']
-		},
-		{
 			id: 'notifications',
 			titleKey: 'settings.personal.notifications.title',
 			title: $i18n.t('settings.personal.notifications.title'),
@@ -242,6 +234,7 @@
 		},
 		...(
 			[
+				['cos_shared', 'Shared links'],
 				['cos_cache', 'Cache'],
 				['cos_sync', 'Synchronize'],
 				['cos_log', 'Activity log']
@@ -372,13 +365,13 @@
 
 	const sectionNine = [
 		'general',
-		'interface',
 		'shortcuts',
 		'account',
 		'usage',
 		'personalization',
 		'archived_chats',
 		'data_controls',
+		'cos_shared',
 		'cos_cache',
 		'cos_sync',
 		'cos_log'
@@ -430,10 +423,6 @@
 		await settings.set(
 			mergeUiSettings($config?.ui?.default_interface_settings ?? {}, personalUiSettings)
 		);
-	};
-
-	const getModels = async () => {
-		return await _getModels(localStorage.token);
 	};
 
 	const adminConfigSaveHandler = async () => {
@@ -577,19 +566,6 @@
 							>
 								<SettingsAlt className="size-3.5" strokeWidth="2" />
 								<span>{$i18n.t('settings.personal.general.title')}</span>
-							</button>
-						{:else if tabId === 'interface'}
-							<button
-								role="tab"
-								aria-controls="tab-interface"
-								aria-selected={selectedTab === 'interface'}
-								class={tabButtonClass(selectedTab === 'interface')}
-								on:click={() => {
-									selectTab('interface');
-								}}
-							>
-								<AdjustmentsHorizontal className="size-3.5" strokeWidth="2" />
-								<span>{$i18n.t('settings.personal.interface.title')}</span>
 							</button>
 						{:else if tabId === 'notifications'}
 							<button
@@ -796,21 +772,7 @@
 			id={isAdminTab(selectedTab) ? adminTabPanelId(selectedTab) : undefined}
 		>
 			{#if selectedTab === 'general'}
-				<General
-					{getModels}
-					{saveSettings}
-					on:save={() => {
-						toast.success($i18n.t('Settings saved successfully!'));
-					}}
-				/>
-			{:else if selectedTab === 'interface'}
-				<Interface
-					{saveSettings}
-					personalSettingsValue={personalUiSettings}
-					on:save={() => {
-						toast.success($i18n.t('Settings saved successfully!'));
-					}}
-				/>
+				<General {saveSettings} personalSettingsValue={personalUiSettings} />
 			{:else if selectedTab === 'notifications'}
 				<Notifications {saveSettings} />
 			{:else if selectedTab === 'shortcuts'}
@@ -830,7 +792,7 @@
 				<LocalCopy group="cos_usage" />
 			{:else if selectedTab === 'archived_chats'}
 				<ArchivedChats />
-			{:else if selectedTab === 'cos_cache' || selectedTab === 'cos_sync' || selectedTab === 'cos_log'}
+			{:else if selectedTab === 'cos_shared' || selectedTab === 'cos_cache' || selectedTab === 'cos_sync' || selectedTab === 'cos_log'}
 				<LocalCopy group={selectedTab} />
 			{:else if selectedTab === 'account'}
 				<LocalCopy group="cos_account" />

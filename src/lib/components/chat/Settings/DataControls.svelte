@@ -52,16 +52,6 @@
 
 			<UserSettingRow
 				let:labelId
-				label={$i18n.t('settings.personal.dataControls.sharedChats.label')}
-				description={$i18n.t('settings.personal.dataControls.sharedChats.description')}
-			>
-				<button id={`${labelId}-control`} class={actionButtonClass} disabled type="button">
-					{later}
-				</button>
-			</UserSettingRow>
-
-			<UserSettingRow
-				let:labelId
 				label={$i18n.t('settings.personal.dataControls.archiveAllChats.label')}
 				description={$i18n.t('settings.personal.dataControls.archiveAllChats.description')}
 			>
