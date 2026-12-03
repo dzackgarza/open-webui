@@ -4807,6 +4807,7 @@
 		try {
 			await local('/api/send', { conversationId: $chatId, parentId: history.currentId, text: userPrompt });
 		} catch (error) {
+			if (!(error instanceof Error)) throw error;
 			toast.error(error.message);
 			return { status: 'rejected' };
 		}
