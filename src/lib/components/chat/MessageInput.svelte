@@ -28,9 +28,12 @@
 
 	import { createPicker, getAuthToken } from '$lib/utils/google-drive-picker';
 	import { pickAndDownloadFiles } from '$lib/utils/onedrive-file-picker';
-	import { later } from '$lib/cos';
+	import { later, sendReason } from '$lib/cos';
 
 	const dispatch = createEventDispatcher();
+	const submit = (text: string) => {
+		if (!$sendReason) dispatch('submit', text);
+	};
 
 	import {
 		type Model,
@@ -646,7 +649,7 @@
 	const createSkillHandler = async () => {
 		prompt = '/skills:create';
 		await tick();
-		dispatch('submit', prompt);
+		submit(prompt);
 	};
 
 	const insertTextAtCursor = async (text: string) => {
@@ -1225,7 +1228,6 @@
 				onUpdate({ file: fileItem });
 			}
 		} else {
-
 			const content = await extractContentFromFile(file).catch((error) => {
 				toast.error(
 					$i18n.t('Failed to extract content from the file: {{error}}', { error: error })
@@ -1537,8 +1539,7 @@
 					e.stopPropagation();
 					return;
 				}
-			} catch (_) {
-			}
+			} catch (_) {}
 		}
 
 		if (e.dataTransfer?.files) {
@@ -2065,7 +2066,7 @@
 									focus({ preventScroll: true });
 
 									if ($settings?.speechAutoSend ?? false) {
-										dispatch('submit', prompt);
+										submit(prompt);
 									}
 								}}
 							/>
@@ -2091,7 +2092,7 @@
 					<form
 						class="w-full flex flex-col gap-1.5 {recording || audioRecording ? 'hidden' : ''}"
 						on:submit|preventDefault={() => {
-							dispatch('submit', prompt);
+							submit(prompt);
 						}}
 					>
 						<button
@@ -2460,7 +2461,7 @@
 																if (enterPressed) {
 																	e.preventDefault();
 																	if (prompt !== '' || files.length > 0) {
-																		dispatch('submit', prompt);
+																		submit(prompt);
 																	}
 																}
 															}
@@ -3031,17 +3032,19 @@
 											</div>
 										{:else}
 											<div class=" flex items-center">
-												<Tooltip content={$i18n.t('Send message')}>
+												<Tooltip content={$sendReason ?? $i18n.t('Send message')}>
 													<button
 														id={inputId === 'chat-input'
 															? 'send-message-button'
 															: `${inputId}-send-message-button`}
-														aria-label={$i18n.t('Send message')}
-														class="{!(prompt === '' && files.length === 0)
+														aria-label={$sendReason
+															? `${$i18n.t('Send message')}: ${$sendReason}`
+															: $i18n.t('Send message')}
+														class="{!(prompt === '' && files.length === 0) && !$sendReason
 															? 'bg-base-1000 text-base-0 hover:bg-base-900 dark:bg-base-0 dark:text-base-1000 dark:hover:bg-base-100 '
-															: 'text-base-0 bg-base-200 dark:text-base-900 dark:bg-base-700 disabled'} transition rounded-full p-[0.3125rem] self-center"
+															: 'text-base-0 bg-base-200 dark:text-base-900 dark:bg-base-700 disabled cursor-not-allowed'} transition rounded-full p-[0.3125rem] self-center"
 														type="submit"
-														disabled={prompt === '' && files.length === 0}
+														disabled={(prompt === '' && files.length === 0) || !!$sendReason}
 													>
 														<svg
 															xmlns="http://www.w3.org/2000/svg"
@@ -3067,6 +3070,14 @@
 						{#if $config?.license_metadata?.input_footer}
 							<div class=" text-xs text-base-500 text-center line-clamp-1 marked">
 								{@html DOMPurify.sanitize(marked($config?.license_metadata?.input_footer))}
+							</div>
+						{:else if $sendReason}
+							<div
+								id={inputId === 'chat-input' ? 'send-reason' : `${inputId}-send-reason`}
+								class="mb-0.5 px-2 text-center text-xs text-base-500 dark:text-base-400"
+								role="status"
+							>
+								{$sendReason}
 							</div>
 						{:else}
 							<div class="mb-0.5" />

@@ -1602,7 +1602,9 @@
 		if (target && history.messages[target] && key !== revealedSearchMessage) {
 			revealedSearchMessage = key;
 			autoScroll = false;
-			history.currentId = getDeepestChildId(history, target);
+			let shown = history.currentId;
+			while (shown && shown !== target) shown = history.messages[shown]?.parentId ?? null;
+			if (!shown) history.currentId = getDeepestChildId(history, target);
 			tick().then(() => messagesRef?.scrollToMessage(target));
 		} else if (!target) revealedSearchMessage = '';
 	}

@@ -1,4 +1,4 @@
-import { writable } from 'svelte/store';
+import { derived, readable, writable } from 'svelte/store';
 import { chatId as openChat } from '$lib/stores';
 
 type Summary = {
@@ -10,11 +10,32 @@ type Summary = {
 	fragment?: string | null;
 };
 type Project = { id: string; name: string };
-type Body = {
+type Step =
+	| { kind: 'reasoning'; id: string; text: string; seconds: number | null }
+	| { kind: 'call'; id: string; name: string; arguments: string }
+	| {
+			kind: 'result';
+			id: string;
+			call: string | null;
+			name: string | null;
+			text: string;
+			error: boolean;
+	  };
+type Message = {
 	id: string;
-	title: string | null;
-	currentId: string | null;
-	messages: { id: string; parentId: string | null; role: string; text: string }[];
+	parentId: string | null;
+	role: string;
+	text: string;
+	model: string | null;
+	attachments: { name: string; mimeType: string | null }[];
+	steps: Step[];
+};
+type Body = { id: string; title: string | null; currentId: string | null; messages: Message[] };
+type Upstream = {
+	connection: string;
+	session: string;
+	since: string | null;
+	historyLimitedUntil: string | null;
 };
 type Answer = (query: URLSearchParams, id: string, body: string) => unknown;
 
@@ -33,6 +54,55 @@ export const local = async (path: string, body?: object) => {
 };
 
 export const later = 'Not yet available (T013)';
+export const notBuilt =
+	'Sending is not built: ChatGPT accepts a message only with challenge tokens that its page computes, and this client has no source for them (T012). The draft is kept.';
+
+export const link = writable<'connected' | 'lost'>('connected');
+export const upstream = writable<Upstream | null>(null);
+const readUpstream = async () => upstream.set((await local('/api/account')).upstream);
+const clock = readable(Date.now(), (set) => {
+	const timer = setInterval(() => set(Date.now()), 30000);
+	return () => clearInterval(timer);
+});
+const hhmm = (time: string) =>
+	new Date(time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+export const banner = derived([link, upstream, clock], ([$link, $upstream, now]) => {
+	if ($link === 'lost')
+		return {
+			name: 'Local connection lost',
+			text: 'The interface lost the service; it connects again; sends are disabled until then.'
+		};
+	if (!$upstream) return null;
+	if ($upstream.session === 'sign-in necessary')
+		return {
+			name: 'Sign-in necessary',
+			text: 'The session ended; cached chats are readable; sign in to ChatGPT in Chromium. No request was sent.'
+		};
+	if ($upstream.connection === 'offline')
+		return {
+			name: 'Offline',
+			text: `A connection error stops all requests to the server since ${hhmm($upstream.since ?? new Date(now).toISOString())}; cached chats are readable; sends are disabled.`
+		};
+	const until = $upstream.historyLimitedUntil;
+	if (until)
+		return {
+			name: 'Rate-limited',
+			text:
+				Date.parse(until) > now
+					? `Full reads are limited until ${hhmm(until)}; cached chats are readable; sends are not affected.`
+					: `Full reads were limited until ${hhmm(until)}; not known since ${hhmm(until)}; cached chats are readable; sends are not affected.`
+		};
+	return null;
+});
+export const mutationReason = derived(banner, ($banner) =>
+	$banner ? `${$banner.name}: ${$banner.text}` : null
+);
+export const blocked = derived(banner, ($banner) =>
+	$banner && $banner.name !== 'Rate-limited' ? `${$banner.name}: ${$banner.text}` : null
+);
+export const sendReason = derived(blocked, ($blocked) =>
+	$blocked ? `Send is disabled. ${$blocked} The draft is kept.` : notBuilt
+);
 
 let started = false;
 openChat.subscribe((id) => {
@@ -59,7 +129,13 @@ export const storedDraft = async (chat: string | null) => {
 
 export const freshness = writable<Record<string, { state: string; readAt: string | null }>>({});
 const waiting = new Map<string, (state: string) => void>();
-new EventSource(`/api/events?key=${nonce}`).onmessage = ({ data }) => {
+const events = new EventSource(`/api/events?key=${nonce}`);
+events.onopen = () => {
+	link.set('connected');
+	void readUpstream();
+};
+events.onerror = () => link.set('lost');
+events.onmessage = ({ data }) => {
 	const event = JSON.parse(data);
 	if (event.kind === 'chat') {
 		waiting.get(event.id)?.(event.state);
@@ -67,10 +143,10 @@ new EventSource(`/api/events?key=${nonce}`).onmessage = ({ data }) => {
 	}
 	if (event.kind === 'list' || event.kind === 'snapshot')
 		window.dispatchEvent(new Event('cos-list'));
+	if (event.kind === 'upstream') void readUpstream();
 	if (event.kind === 'upstream' || event.kind === 'sync')
 		window.dispatchEvent(new CustomEvent('cos-upstream', { detail: event }));
 };
-const at = (time: string) => new Date(time).toLocaleString();
 export const refusal: Record<string, string> = {
 	limited:
 		'ChatGPT limits full reads of chats now. The banner gives the time. Open this chat again after it.',
@@ -80,6 +156,8 @@ export const refusal: Record<string, string> = {
 	confirmedRemoved: 'Removed on the server, or the id is not of this account.',
 	absent: 'ChatGPT has not given this chat yet.'
 };
+export const found = async (id: string, phrase: string) =>
+	(await local(`/api/chat?id=${id}&find=${encodeURIComponent(phrase)}`)).found as string | null;
 const stored = async (id: string) => {
 	let value = await local(`/api/chat?id=${id}`);
 	if (value.state === 'absent') {
@@ -115,6 +193,49 @@ const row = ({ id, title, updatedAt, fragment }: Summary) => {
 };
 const list = async (path: string, page: string | null) =>
 	(await local(`${path}&offset=${(Number(page ?? 1) - 1) * 100}`)).items.map(row);
+const output = ({ id, text, steps }: Message) => {
+	const results = new Map(
+		steps.flatMap((step) => (step.kind === 'result' && step.call ? [[step.call, step]] : []))
+	);
+	return [
+		...steps.flatMap((step) => {
+			if (step.kind === 'reasoning')
+				return [
+					{
+						type: 'reasoning',
+						id: step.id,
+						status: 'completed',
+						summary: [{ type: 'summary_text', text: step.text }],
+						...(step.seconds === null ? {} : { duration: Math.round(step.seconds) })
+					}
+				];
+			const call = step.kind === 'call' ? step : null;
+			const result = call ? results.get(call.id) : step;
+			if (!call && step.kind === 'result' && step.call) return [];
+			return [
+				{
+					type: 'function_call',
+					id: call?.id ?? step.id,
+					call_id: call?.id ?? step.id,
+					name: call?.name ?? (result?.kind === 'result' ? result.name : null) ?? 'tool',
+					arguments: call?.arguments ?? '',
+					status: result?.kind === 'result' ? (result.error ? 'failed' : 'completed') : 'incomplete'
+				},
+				...(result?.kind === 'result'
+					? [
+							{
+								type: 'function_call_output',
+								id: result.id,
+								call_id: call?.id ?? step.id,
+								output: [{ type: 'output_text', text: result.text }]
+							}
+						]
+					: [])
+			];
+		}),
+		...(text ? [{ type: 'message', id, content: [{ type: 'output_text', text }] }] : [])
+	];
+};
 const chat = ({ id, title, currentId, messages }: Body) => ({
 	id,
 	title,
@@ -136,8 +257,18 @@ const chat = ({ id, title, currentId, messages }: Body) => ({
 							.map(({ id }) => id),
 						role: message.role,
 						content: message.text,
-						model: model.id,
-						done: true
+						model: message.model ?? model.id,
+						done: true,
+						...(message.steps.length ? { output: output(message) } : {}),
+						...(message.attachments.length
+							? {
+									files: message.attachments.map((file) => ({
+										type: file.mimeType ?? 'file',
+										name: file.name,
+										item: { type: 'attachment', name: file.name }
+									}))
+								}
+							: {})
 					}
 				])
 			)
@@ -193,42 +324,7 @@ const routes: [string, RegExp, Answer][] = [
 				query.get('page')
 			)
 	],
-	[
-		'GET',
-		/^\/api\/v1\/configs\/banners$/,
-		async () => {
-			const { upstream, completeListAt, importedAt } = await local('/api/account');
-			const source = completeListAt
-				? `the list of chats was last read in full from ChatGPT at ${at(completeListAt)}`
-				: `the chats are the export of ${at(importedAt)}, and the first read of the list from ChatGPT has not ended`;
-			const banners = [
-				{
-					id: 'cos-source',
-					type: 'info',
-					content: `This page shows the local copy of your ChatGPT account: ${source}. Sending is not built: a message that you send here goes nowhere.`,
-					dismissible: false,
-					timestamp: 0
-				}
-			];
-			const state =
-				upstream.session === 'sign-in necessary'
-					? 'Sign-in necessary: the ChatGPT session ended. Cached chats are readable. Sign in to ChatGPT in Chromium.'
-					: upstream.connection === 'offline'
-						? `Offline: a connection error stops all requests to ChatGPT since ${at(upstream.at)}. Cached chats are readable.`
-						: upstream.historyLimitedUntil
-							? `Rate-limited: ChatGPT limits full reads of chats until ${at(upstream.historyLimitedUntil)}. Cached chats are readable.`
-							: null;
-			if (state)
-				banners.unshift({
-					id: 'cos-upstream',
-					type: 'warning',
-					content: state,
-					dismissible: false,
-					timestamp: 0
-				});
-			return banners;
-		}
-	],
+	['GET', /^\/api\/v1\/configs\/banners$/, () => []],
 	['GET', /^\/api\/v1\/chats\/pinned$/, () => list('/api/list?pinned=true', null)],
 	[
 		'GET',
@@ -343,8 +439,10 @@ const routes: [string, RegExp, Answer][] = [
 	[
 		'POST',
 		/^\/api\/v1\/chats\/([0-9a-f-]{36})$/,
-		async (_query, id, body) =>
-			operation({ kind: 'rename', id, title: JSON.parse(body).chat.title })
+		async (_query, id, body) => {
+			const title = JSON.parse(body).chat.title;
+			return title ? operation({ kind: 'rename', id, title }) : chat(await stored(id));
+		}
 	],
 	[
 		'POST',

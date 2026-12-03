@@ -24,6 +24,7 @@
 	import ProfileImage from './ProfileImage.svelte';
 	import ProfilePreview from '$lib/components/channel/Messages/Message/ProfilePreview.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
+	import { later } from '$lib/cos';
 	import FileItem from '$lib/components/common/FileItem.svelte';
 	import Markdown from './Markdown.svelte';
 	import Image from '$lib/components/common/Image.svelte';
@@ -147,8 +148,7 @@
 		deleteMessage(message.id);
 	};
 
-	onMount(() => {
-	});
+	onMount(() => {});
 </script>
 
 <DeleteConfirmDialog
@@ -175,10 +175,7 @@
 			Do not alter, remove, obscure, or replace it except as LICENSE permits:
 			https://docs.openwebui.com/license. -->
 			<ProfilePreview user={{ id: authorId, name: authorName }}>
-				<ProfileImage
-					src="/user.png"
-					className={'size-7 user-message-profile-image'}
-				/>
+				<ProfileImage src="/user.png" className={'size-7 user-message-profile-image'} />
 			</ProfilePreview>
 		</div>
 	{/if}
@@ -533,17 +530,15 @@
 							</div>
 						{/if}
 					{/if}
-					{#if !compactPreview && (!readOnly || writeAccess) && ($_user?.role === 'admin' || ($_user?.permissions?.chat?.edit ?? true))}
-						<Tooltip content={$i18n.t('Edit')} placement="bottom">
+					{#if !compactPreview}
+						<Tooltip content={`${$i18n.t('Edit message')}: ${later}`} placement="bottom">
 							<button
+								type="button"
+								disabled
 								class="{($settings?.highContrastMode ?? false)
 									? ''
-									: 'hover-reveal'} inline-flex size-7 shrink-0 items-center justify-center p-1.5 hover:bg-base-1000/5 dark:hover:bg-base-0/5 rounded-lg dark:hover:text-base-400 hover:text-base-600 transition edit-user-message-button"
-								aria-label={$i18n.t('Edit')}
-								bind:this={editButtonElement}
-								on:click={() => {
-									editMessageHandler();
-								}}
+									: 'hover-reveal'} inline-flex size-7 shrink-0 items-center justify-center p-1.5 rounded-lg opacity-40 cursor-not-allowed edit-user-message-button"
+								aria-label={`${$i18n.t('Edit message')}: ${later}`}
 							>
 								<EditPencilIcon />
 							</button>
@@ -564,28 +559,6 @@
 								<CopyIcon />
 							</button>
 						</Tooltip>
-					{/if}
-
-					{#if $_user?.role === 'admin' || ($_user?.permissions?.chat?.delete_message ?? false)}
-						{#if !compactPreview && !readOnly && allowDelete && (!isFirstMessage || siblings.length > 1)}
-							<Tooltip content={$i18n.t('Delete')} placement="bottom">
-								<button
-									aria-label={$i18n.t('Delete')}
-									class="{($settings?.highContrastMode ?? false)
-										? ''
-										: 'hover-reveal'} inline-flex size-7 shrink-0 items-center justify-center p-1.5 rounded-lg dark:hover:text-base-400 hover:text-base-600 transition"
-									on:click={(e) => {
-										if (e.shiftKey) {
-											deleteMessageHandler();
-										} else {
-											showDeleteConfirm = true;
-										}
-									}}
-								>
-									<TrashIcon />
-								</button>
-							</Tooltip>
-						{/if}
 					{/if}
 
 					{#if !compactPreview && chatBubble && isOwn}

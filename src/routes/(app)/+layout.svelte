@@ -255,7 +255,6 @@
 
 		clearChatInputStorage();
 		void setBanners().catch((e) => console.error('Failed to load banners:', e));
-		window.addEventListener('cos-upstream', () => void setBanners());
 		void refreshRecentChats(localStorage.token);
 		void refreshActiveFolders(localStorage.token);
 		const lists = Promise.all([

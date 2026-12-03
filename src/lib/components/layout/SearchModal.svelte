@@ -3,7 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { settings } from '$lib/stores';
 	import { chats } from '$lib/stores/chatList';
-	import { later } from '$lib/cos';
+	import { banner, found, later, link } from '$lib/cos';
 	import DropdownMenu from '$lib/components/common/DropdownMenu.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import { searchWorkspace, type SearchResult, type SearchKind } from '$lib/apis/search';
@@ -107,7 +107,11 @@
 		if (!result) return;
 		if (result.kind === 'project')
 			window.dispatchEvent(new CustomEvent('cos-project', { detail: result.id }));
-		else await goto(result.url);
+		else {
+			const phrase = query.trim();
+			const message = result.snippet && phrase ? await found(result.id, phrase) : null;
+			await goto(message ? `${result.url}?message=${message}` : result.url);
+		}
 		close();
 	}
 
@@ -171,6 +175,7 @@
 				autocomplete="off"
 				spellcheck="false"
 				maxlength="200"
+				disabled={$link === 'lost'}
 			/>
 			{#if query}<button
 					class="focus-ring flex h-[1.6875rem] shrink-0 items-center justify-center rounded-lg text-base-500 hover:text-base-700 dark:text-base-400 dark:hover:text-base-200 px-0"
@@ -236,6 +241,11 @@
 						>{loading ? $i18n.t('Searching…') : results.length ? `${results.length}` : ''}</span
 					>
 				</div>
+				{#if $link === 'lost' && $banner}
+					<div class="px-2 pb-1 text-[0.6875rem] text-yellow-700 dark:text-yellow-200" role="alert">
+						{$banner.name}: {$banner.text}
+					</div>
+				{/if}
 				{#if note && query.trim()}
 					<div class="px-2 pb-1 text-[0.6875rem] text-base-500 dark:text-base-400">{note}</div>
 				{/if}

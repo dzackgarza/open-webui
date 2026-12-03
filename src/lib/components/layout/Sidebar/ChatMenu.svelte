@@ -25,6 +25,7 @@
 	import ShareIcon from './icons/Share.svelte';
 	import TrashIcon from './icons/Trash.svelte';
 	import Unavailable from './Unavailable.svelte';
+	import { mutationReason } from '$lib/cos';
 
 	const i18n = getContext('i18n');
 	setContext('exporting', true);
@@ -155,17 +156,23 @@
 					/>{/if}
 			</Unavailable>
 
-			<button
-				role="menuitem"
-				draggable="false"
-				class="flex h-[1.6875rem] gap-2 items-center rounded-xl px-2 text-[0.8125rem] cursor-pointer hover:bg-base-100 dark:hover:bg-base-900 w-full"
-				on:click={() => {
-					renameHandler();
-				}}
-			>
-				<EditPencilIcon className="size-3.5" strokeWidth="1.5" />
-				<div class="flex items-center">{$i18n.t('Rename')}</div>
-			</button>
+			{#if $mutationReason}
+				<Unavailable label={$i18n.t('Rename')} reason={$mutationReason}
+					><EditPencilIcon className="size-3.5" strokeWidth="1.5" /></Unavailable
+				>
+			{:else}
+				<button
+					role="menuitem"
+					draggable="false"
+					class="flex h-[1.6875rem] gap-2 items-center rounded-xl px-2 text-[0.8125rem] cursor-pointer hover:bg-base-100 dark:hover:bg-base-900 w-full"
+					on:click={() => {
+						renameHandler();
+					}}
+				>
+					<EditPencilIcon className="size-3.5" strokeWidth="1.5" />
+					<div class="flex items-center">{$i18n.t('Rename')}</div>
+				</button>
+			{/if}
 
 			<Unavailable label={$i18n.t('Share')}
 				><ShareIcon className="size-3.5" strokeWidth="1.5" /></Unavailable
@@ -230,19 +237,27 @@
 
 			<hr class="border-base-50/30 dark:border-base-800/30 mx-1 my-0.5" />
 
-			<button
-				role="menuitem"
-				draggable="false"
-				class="flex h-[1.6875rem] gap-2 items-center rounded-xl px-2 text-[0.8125rem] cursor-pointer hover:bg-base-100 dark:hover:bg-base-900 w-full"
-				on:click={() => {
-					archiveChatHandler();
-				}}
-			>
-				<ArchiveBoxIcon className="size-3.5" strokeWidth="1.7" />
-				<div class="flex items-center">
-					{archived ? $i18n.t('Unarchive') : $i18n.t('Archive')}
-				</div>
-			</button>
+			{#if $mutationReason}
+				<Unavailable
+					label={archived ? $i18n.t('Unarchive') : $i18n.t('Archive')}
+					reason={$mutationReason}
+					><ArchiveBoxIcon className="size-3.5" strokeWidth="1.7" /></Unavailable
+				>
+			{:else}
+				<button
+					role="menuitem"
+					draggable="false"
+					class="flex h-[1.6875rem] gap-2 items-center rounded-xl px-2 text-[0.8125rem] cursor-pointer hover:bg-base-100 dark:hover:bg-base-900 w-full"
+					on:click={() => {
+						archiveChatHandler();
+					}}
+				>
+					<ArchiveBoxIcon className="size-3.5" strokeWidth="1.7" />
+					<div class="flex items-center">
+						{archived ? $i18n.t('Unarchive') : $i18n.t('Archive')}
+					</div>
+				</button>
+			{/if}
 
 			<Unavailable label={$i18n.t('Delete')}
 				><TrashIcon className="size-3.5" strokeWidth="1.5" /></Unavailable

@@ -34,6 +34,7 @@
 	import { isTemporaryChatId } from '$lib/utils/chatId';
 	import ChatParticipants from '$lib/components/common/ChatParticipants.svelte';
 	import CosFreshness from './CosFreshness.svelte';
+	import { banner as cosBanner } from '$lib/cos';
 
 	const i18n: any = getContext('i18n');
 
@@ -231,7 +232,6 @@
 				</div>
 
 				<div class="lg:mr-1 flex flex-none items-center gap-2 self-center">
-
 					{#if !tabbed}{@render renderChatActions()}{/if}
 
 					{#if history.currentId || $selectedMachineId || $user?.role === 'admin' || ($user?.role === 'user' && ($user.permissions?.chat?.side_chat ?? false))}
@@ -253,6 +253,18 @@
 
 	{#if chat?.id && !$temporaryChat}
 		<CosFreshness />
+	{/if}
+
+	{#if $cosBanner}
+		<div
+			class="flex w-full items-start gap-1.5 bg-base-0 px-3 py-1 text-xs dark:bg-base-900"
+			role="alert"
+		>
+			<span class="shrink-0 rounded-sm bg-yellow-500/20 px-2 text-yellow-700 dark:text-yellow-200"
+				>{$cosBanner.name}</span
+			>
+			<span class="min-w-0 text-base-700 dark:text-base-0">{$cosBanner.text}</span>
+		</div>
 	{/if}
 
 	{#if !tabbed && $temporaryChat && isTemporaryChatId($chatId)}

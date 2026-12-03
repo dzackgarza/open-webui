@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { mutationReason } from '$lib/cos';
 	import { toast } from 'svelte-sonner';
 	import dayjs, { getDayjsLocale } from '$lib/dayjs';
 	import relativeTime from 'dayjs/plugin/relativeTime';
@@ -163,7 +164,7 @@
 	};
 
 	const renameChatFromDoubleClick = async (e: MouseEvent) => {
-		if ((readonly && !canRename) || selecting || e.shiftKey) return;
+		if ((readonly && !canRename) || selecting || e.shiftKey || $mutationReason) return;
 		e.preventDefault();
 		e.stopPropagation();
 

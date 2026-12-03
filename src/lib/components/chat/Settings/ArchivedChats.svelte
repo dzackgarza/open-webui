@@ -12,7 +12,7 @@
 	import { updateFolderChatLists } from '$lib/stores/folderStates';
 
 	import { archiveChatById, getArchivedChatCount, getArchivedChatList } from '$lib/apis/chats';
-	import { later } from '$lib/cos';
+	import { later, mutationReason } from '$lib/cos';
 	import Unavailable from '$lib/components/layout/Sidebar/Unavailable.svelte';
 	import { showSettings, user, visibleControls } from '$lib/stores';
 	import { refreshChatList } from '$lib/stores/chatList';
@@ -316,10 +316,15 @@
 								role="cell"
 							>
 								{#if $visibleControls['chat.archive']}
-									<Tooltip content={$i18n.t('Unarchive Chat')}>
+									<Tooltip
+										content={$mutationReason
+											? `${$i18n.t('Unarchive Chat')}: ${$mutationReason}`
+											: $i18n.t('Unarchive Chat')}
+									>
 										<button
-											class="rounded-lg p-1 text-base-400 transition-colors hover:text-base-700 dark:text-base-600 dark:hover:text-base-300"
+											class="rounded-lg p-1 text-base-400 transition-colors hover:text-base-700 disabled:cursor-not-allowed disabled:opacity-40 dark:text-base-600 dark:hover:text-base-300"
 											type="button"
+											disabled={!!$mutationReason}
 											data-focus-row={chat.id}
 											aria-label={$i18n.t('Unarchive Chat')}
 											on:click={() => {
