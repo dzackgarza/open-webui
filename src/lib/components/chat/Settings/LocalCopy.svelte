@@ -18,6 +18,7 @@
 	type Account = {
 		upstream: Upstream;
 		chats: { state: string; n: number }[];
+		cacheBytes: number;
 		lastSync: { at: string; read: number; queued: number } | null;
 	};
 	type Run = { phase: string; read: number; queued: number; error: string | null };
@@ -158,7 +159,7 @@
 		{/if}
 
 		{#if group === 'cos_cache'}
-			<UserSettingSection first title="Cached chats by state, read at {at(readAt)}">
+			<UserSettingSection first title="Cached chats by state, read at {at(readAt)}; size {account ? `${Math.round(account.cacheBytes / 1048576)} MB` : 'not read'}">
 				{#each account?.chats ?? [] as { state, n } (state)}
 					<UserSettingRow label={state}>
 						<span class="text-xs tabular-nums text-base-700 dark:text-base-300">{n}</span>

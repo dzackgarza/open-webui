@@ -52,9 +52,20 @@ const stored = async (id: string) => {
 		if (state !== 'verified') throw new Error(refusal[state]);
 		value = await local(`/api/chat?id=${id}`);
 	}
-	freshness.update((known) => ({ ...known, [id]: { state: value.state, readAt: value.readAt ?? null } }));
+	const ended = value.state === 'inaccessible' || value.state === 'confirmedRemoved';
+	freshness.update((known) => ({
+		...known,
+		[id]: { state: value.state, readAt: (ended ? value.stateAt : value.readAt) ?? null }
+	}));
 	if (!value.messages) throw new Error(refusal[value.state]);
 	return value;
+};
+
+const operation = async (action: { kind: string; id: string; title?: string }) => {
+	const result = await local('/api/operation', action);
+	if (result.state === 'refused') throw new Error(`${result.reason}. The chat did not change.`);
+	const { title, archived } = await local(`/api/status?id=${action.id}`);
+	return { id: action.id, title: action.title ?? title, archived, chat: { title: action.title ?? title } };
 };
 
 const row = ({ id, title, updatedAt, fragment }: Summary) => {
@@ -205,6 +216,17 @@ const routes: [string, RegExp, Answer][] = [
 	],
 	['POST', /^\/api\/v1\/(auths\/update\/timezone|chats\/[^/]+\/view)$/, () => ({})],
 	['GET', /^\/api\/v1\/chats\/[^/]+\/view$/, () => ({ state: null })],
+	[
+		'POST',
+		/^\/api\/v1\/chats\/([0-9a-f-]{36})$/,
+		async (_query, id, body) => operation({ kind: 'rename', id, title: JSON.parse(body).chat.title })
+	],
+	[
+		'POST',
+		/^\/api\/v1\/chats\/([0-9a-f-]{36})\/archive$/,
+		async (_query, id) =>
+			operation({ kind: (await local(`/api/status?id=${id}`)).archived ? 'unarchive' : 'archive', id })
+	],
 	[
 		'GET',
 		/^\/api\/v1\/(folders\/active|folders\/shared|tools\/|functions\/|skills\/|chats\/all\/tags|chats\/[^/]+\/children)$/,
