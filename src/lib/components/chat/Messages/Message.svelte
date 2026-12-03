@@ -52,13 +52,10 @@
 	export let onInsertToNote: ((content: string) => void) | null = null;
 	export let onOpenArtifacts: ((code?: string) => void) | null = null;
 
-	// Shown at the top of the reply to it.
 	$: shownInReply =
 		isInternalMessage(history.messages[messageId]) &&
 		history.messages[messageId].childrenIds?.length > 0;
 
-	// Keep the latest turn's real height when assigning a chat ID remounts the message list, and once
-	// it is no longer the latest: virtualizing it on screen blanks it before it is drawn again.
 	let wasCurrentTurn = false;
 	$: if (
 		messageId === history.currentId ||
@@ -66,14 +63,10 @@
 	)
 		wasCurrentTurn = true;
 
-	// WebKit's content-visibility implementation has paint bugs that leave
-	// on-screen messages blank (#26712), so skip virtualization there
-	// iOS WebViews and home screen apps carry no Safari token, hence the vendor check
 	const isWebKit =
 		navigator.vendor === 'Apple Computer, Inc.' ||
 		/^((?!chrome|android).)*safari/i.test(navigator.userAgent);
 
-	// Firefox scroll anchoring ignores content-visibility height changes, so scrolling up jumps
 	const isFirefox = /firefox/i.test(navigator.userAgent);
 </script>
 
@@ -86,6 +79,15 @@
 	class:message-virtualized={!isWebKit && !isFirefox && !wasCurrentTurn}
 >
 	{#if history.messages[messageId]}
+		{#if history.messages[messageId].cosAfterGap}
+			<p
+				id="cos-gap-{messageId}"
+				class="mb-3 border-t border-dashed border-base-300 pt-1 text-xs text-base-500 dark:border-base-700 dark:text-base-400"
+				role="note"
+			>
+				Messages before this point are not in the local copy. Refresh reads the whole chat from ChatGPT.
+			</p>
+		{/if}
 		{#if history.messages[messageId].role === 'user'}
 			<UserMessage
 				{user}
@@ -183,9 +185,6 @@
 </div>
 
 <style>
-	/* Browser-native virtualization: skip rendering of off-screen messages
-	   without destroying their component trees. Replaces the JS-based
-	   culling that caused catastrophic mount/destroy thrashing. */
 	.message-virtualized {
 		content-visibility: auto;
 		contain-intrinsic-size: auto 150px;

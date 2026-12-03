@@ -2,20 +2,32 @@
 	import { onDestroy } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { chatId } from '$lib/stores';
-	import { freshness, local } from '$lib/cos';
+	import { freshness, later, local } from '$lib/cos';
 	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 	import UserSettingRow from './UserSettingRow.svelte';
 	import UserSettingSection from './UserSettingSection.svelte';
 
-	export let group: 'cos_cache' | 'cos_sync' | 'cos_log';
+	export let group:
+		| 'cos_account'
+		| 'cos_usage'
+		| 'cos_personalization'
+		| 'cos_cache'
+		| 'cos_sync'
+		| 'cos_log';
 
 	type Upstream = {
 		connection: string;
 		session: string;
 		at: string | null;
 		historyLimitedUntil: string | null;
+		plan: string | null;
+		workspace: string | null;
+		accountReadAt: string | null;
+		windows: { usedPercent: number; resetAt: string; seconds: number | null }[];
+		usageReadAt: string | null;
 	};
 	type Account = {
+		account: string;
 		upstream: Upstream;
 		chats: { state: string; n: number }[];
 		cacheBytes: number;
@@ -26,12 +38,29 @@
 		seq: number;
 		at: string;
 		kind: string;
+		operation: string | null;
+		sync: string | null;
 		facts: { [key: string]: string | number | boolean | null };
 	};
+	type LogScope = { by: 'chat' | 'operation' | 'sync'; id: string };
+	type Project = { id: string; name: string };
 	type Scope = 'chat' | 'all chats' | 'activity log';
 
 	const scopes: Scope[] = ['chat', 'all chats', 'activity log'];
-	const titles = { cos_cache: 'Cache', cos_sync: 'Synchronize', cos_log: 'Activity log' };
+	const titles = {
+		cos_account: 'Account',
+		cos_usage: 'Usage',
+		cos_personalization: 'Personalization',
+		cos_cache: 'Cache',
+		cos_sync: 'Synchronize',
+		cos_log: 'Activity log'
+	};
+	const span = (seconds: number | null) =>
+		seconds === null
+			? 'Quota window'
+			: seconds % 86400 === 0
+				? `Quota window of ${seconds / 86400} days`
+				: `Quota window of ${Math.round(seconds / 3600)} hours`;
 	const clearText: { [scope in Scope]: { label: string; message: string } } = {
 		chat: {
 			label: 'Clear the open chat',
@@ -63,6 +92,10 @@
 	let records: LogRecord[] = [];
 	let more = false;
 	let logChat = '';
+	let logScope: LogScope | null = null;
+	let refreshing = '';
+	let projects: Project[] = [];
+	let project = '';
 
 	const read = async () => {
 		try {
@@ -74,10 +107,10 @@
 		}
 	};
 
-	const page = async (id: string, offset: number) => {
+	const page = async (scope: LogScope, offset: number) => {
 		try {
-			const { items } = await local(`/api/log?chat=${id}&offset=${offset}`);
-			if ($chatId !== id) return;
+			const { items } = await local(`/api/log?${scope.by}=${scope.id}&offset=${offset}`);
+			if (logScope !== scope) return;
 			records = offset === 0 ? items : [...records, ...items];
 			more = items.length === 100;
 			failure = '';
@@ -86,13 +119,23 @@
 		}
 	};
 
-	$: if (group === 'cos_log' && $chatId !== logChat) {
-		logChat = $chatId;
+	const show = (scope: LogScope | null) => {
+		logScope = scope;
 		records = [];
 		more = false;
-		if (logChat) void page(logChat, 0);
+		if (scope) void page(scope, 0);
+	};
+
+	$: if (group === 'cos_log' && $chatId !== logChat) {
+		logChat = $chatId;
+		show(logChat ? { by: 'chat', id: logChat } : null);
 	}
 	$: if (group !== 'cos_log' && !account) void read();
+	$: if (group === 'cos_sync' && projects.length === 0)
+		void local('/api/projects').then(({ items }) => {
+			projects = items;
+			project = project || (items[0]?.id ?? '');
+		});
 
 	$: blocked = !account
 		? 'The account values are not read yet.'
@@ -102,12 +145,28 @@
 				? `Offline since ${at(account.upstream.at)}: no request reaches ChatGPT.`
 				: '';
 
-	const synchronize = async (body: { scope: 'list' } | { scope: 'chat'; id: string }) => {
+	const synchronize = async (
+		body: { scope: 'list' } | { scope: 'project'; id: string } | { scope: 'chat'; id: string }
+	) => {
 		try {
 			await local('/api/sync', body);
-			started = body.scope === 'list' ? 'The synchronization of the list started.' : 'The read of the open chat started.';
+			started =
+				body.scope === 'list'
+					? 'The synchronization of the list started.'
+					: body.scope === 'project'
+						? `The synchronization of the project ${projects.find(({ id }) => id === body.id)?.name ?? body.id} started.`
+						: 'The read of the open chat started.';
 		} catch (error) {
 			started = `Synchronize failed: ${(error as Error).message} No request was made.`;
+		}
+	};
+
+	const refresh = async () => {
+		try {
+			await local('/api/sync', { scope: 'account' });
+			refreshing = 'Reading the account and the usage from ChatGPT.';
+		} catch (error) {
+			refreshing = `Refresh failed: ${(error as Error).message} Nothing was read; the values shown are kept.`;
 		}
 	};
 
@@ -130,6 +189,7 @@
 	const upstream = (event: Event) => {
 		const detail = (event as CustomEvent<Run & { kind: string }>).detail;
 		if (detail?.kind === 'sync') run = detail;
+		if (detail?.kind === 'upstream') refreshing = '';
 		void read();
 	};
 	window.addEventListener('cos-upstream', upstream);
@@ -158,7 +218,72 @@
 			<p class="mb-3 text-xs text-red-600 dark:text-red-400" role="alert">{failure}</p>
 		{/if}
 
-		{#if group === 'cos_cache'}
+		{#if group === 'cos_account' || group === 'cos_usage'}
+			<UserSettingSection first>
+				{#if blocked}
+					<p class="text-xs text-base-500">Refresh is disabled. {blocked}</p>
+				{/if}
+				{#if group === 'cos_account'}
+					<UserSettingRow label="Account">
+						<span class="text-xs text-base-700 dark:text-base-300">{account?.account ?? 'Not read'}</span>
+					</UserSettingRow>
+					<UserSettingRow label="Workspace">
+						<span class="text-xs text-base-700 dark:text-base-300"
+							>{account?.upstream.workspace ?? 'Not read'}</span
+						>
+					</UserSettingRow>
+					<UserSettingRow label="Plan">
+						<span class="text-xs text-base-700 dark:text-base-300">{account?.upstream.plan ?? 'Not read'}</span>
+					</UserSettingRow>
+					<p class="-mt-1 text-[0.6875rem] text-base-400 dark:text-base-500">
+						{account?.upstream.accountReadAt
+							? `Workspace and plan read at ${at(account.upstream.accountReadAt)}.`
+							: 'The service has not read the workspace and the plan from ChatGPT.'}
+					</p>
+					<UserSettingRow label="Session">
+						<span id="cos-session-state" class="text-xs text-base-700 dark:text-base-300"
+							>{account?.upstream.session ?? 'Not read'}</span
+						>
+					</UserSettingRow>
+					{#if account?.upstream.session === 'sign-in necessary'}
+						<p id="cos-sign-in-step" class="text-xs text-base-600 dark:text-base-300">
+							Sign in to ChatGPT in Chromium. The session timer writes a new session file, and the
+							service uses it at its next request.
+						</p>
+					{/if}
+				{:else}
+					{#each account?.upstream.windows ?? [] as window (window.resetAt)}
+						<UserSettingRow label={span(window.seconds)}>
+							<span class="text-xs tabular-nums text-base-700 dark:text-base-300"
+								>{window.usedPercent}% used; resets {at(window.resetAt)}</span
+							>
+						</UserSettingRow>
+					{/each}
+					<p class="text-[0.6875rem] text-base-400 dark:text-base-500">
+						{account?.upstream.usageReadAt
+							? `Usage read at ${at(account.upstream.usageReadAt)}.`
+							: 'The service has not read the usage of the account from ChatGPT.'}
+					</p>
+				{/if}
+				<UserSettingRow label="Read again from ChatGPT">
+					<button type="button" class={button} disabled={!!blocked} on:click={refresh}>Refresh</button>
+				</UserSettingRow>
+				<p class="-mt-1 text-[0.6875rem] text-base-400 dark:text-base-500">
+					Requests: one read of the account (accounts/check) and one read of the usage (wham/usage).
+				</p>
+				{#if refreshing}
+					<p class="text-xs text-base-600 dark:text-base-300" role="status">{refreshing}</p>
+				{/if}
+			</UserSettingSection>
+		{:else if group === 'cos_personalization'}
+			<UserSettingSection first>
+				{#each ['Custom instructions', 'Memory'] as item (item)}
+					<UserSettingRow label={item}>
+						<button type="button" class={button} disabled title={later}>{later}</button>
+					</UserSettingRow>
+				{/each}
+			</UserSettingSection>
+		{:else if group === 'cos_cache'}
 			<UserSettingSection first title="Cached chats by state, read at {at(readAt)}; size {account ? `${Math.round(account.cacheBytes / 1048576)} MB` : 'not read'}">
 				{#each account?.chats ?? [] as { state, n } (state)}
 					<UserSettingRow label={state}>
@@ -202,6 +327,32 @@
 					Requests: every page of the chat list (100 chats a page, 0.5 s apart), live and archived, then
 					every project chat list, then at most 100 chat reads, 5 s apart.
 				</p>
+				<UserSettingRow label="A project">
+					<div class="flex min-w-0 items-center gap-2">
+						<select
+							id="cos-sync-project"
+							aria-label="Project to synchronize"
+							class="min-w-0 max-w-48 truncate rounded-lg bg-transparent text-xs text-base-700 outline-hidden dark:text-base-200"
+							bind:value={project}
+							disabled={projects.length === 0}
+						>
+							{#each projects as item (item.id)}
+								<option value={item.id}>{item.name}</option>
+							{/each}
+						</select>
+						<button
+							type="button"
+							class={button}
+							disabled={!!blocked || !project}
+							title={project ? '' : 'The local copy has no project.'}
+							on:click={() => synchronize({ scope: 'project', id: project })}>Synchronize</button
+						>
+					</div>
+				</UserSettingRow>
+				<p class="-mt-1 text-[0.6875rem] text-base-400 dark:text-base-500">
+					Requests: every page of the chat list of the project, 0.5 s apart, then at most 100 reads of
+					chats of the project, 5 s apart.
+				</p>
 				<UserSettingRow label="The open chat">
 					<button
 						type="button"
@@ -235,9 +386,23 @@
 					</p>
 				{/if}
 			</UserSettingSection>
-		{:else if !$chatId}
+		{:else if !logScope}
 			<p class="text-xs text-base-500">No chat is open. Open a chat to see its records.</p>
 		{:else}
+			{#if logScope.by !== 'chat'}
+				<div class="mb-2 flex flex-wrap items-center gap-2 text-xs text-base-600 dark:text-base-300">
+					<span id="cos-log-scope" class="min-w-0 break-all"
+						>{logScope.by === 'operation' ? 'Records of the operation' : 'Records of the synchronization run'}
+						{logScope.id}</span
+					>
+					<button
+						type="button"
+						class={button}
+						on:click={() => show(logChat ? { by: 'chat', id: logChat } : null)}
+						>Back to the records of the open chat</button
+					>
+				</div>
+			{/if}
 			<ol class="flex flex-col gap-2">
 				{#each records as record (record.seq)}
 					<li class="rounded-lg bg-base-50 px-2.5 py-1.5 text-xs dark:bg-base-850">
@@ -251,16 +416,42 @@
 								<dd class="min-w-0 break-words">{value}</dd>
 							{/each}
 						</dl>
+						{#if logScope.by === 'chat' && (record.operation || record.sync)}
+							<div class="mt-1 flex flex-wrap gap-1.5">
+								{#if record.operation}
+									<button
+										type="button"
+										class={button}
+										aria-label="Records of the operation {record.operation}"
+										on:click={() => show({ by: 'operation', id: record.operation ?? '' })}
+										>Records of this operation</button
+									>
+								{/if}
+								{#if record.sync}
+									<button
+										type="button"
+										class={button}
+										aria-label="Records of the synchronization run {record.sync}"
+										on:click={() => show({ by: 'sync', id: record.sync ?? '' })}
+										>Records of this synchronization run</button
+									>
+								{/if}
+							</div>
+						{/if}
 					</li>
 				{:else}
-					<li class="text-xs text-base-500">The activity log has no record of the open chat.</li>
+					<li class="text-xs text-base-500">
+						{logScope.by === 'chat'
+							? 'The activity log has no record of the open chat.'
+							: 'The activity log has no record of it.'}
+					</li>
 				{/each}
 			</ol>
 			{#if more}
 				<button
 					type="button"
 					class="{button} mt-2"
-					on:click={() => page(logChat, records.length)}>Show the next 100 records</button
+					on:click={() => logScope && page(logScope, records.length)}>Show the next 100 records</button
 				>
 			{/if}
 		{/if}

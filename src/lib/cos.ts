@@ -20,7 +20,8 @@ type Step =
 			name: string | null;
 			text: string;
 			error: boolean;
-	  };
+	  }
+	| { kind: 'unknown'; id: string; contentType: string; text: string };
 type Message = {
 	id: string;
 	parentId: string | null;
@@ -29,6 +30,8 @@ type Message = {
 	model: string | null;
 	attachments: { name: string; mimeType: string | null }[];
 	steps: Step[];
+	sources: { title: string; url: string; snippet: string | null }[];
+	afterGap: boolean;
 };
 type Body = { id: string; title: string | null; currentId: string | null; messages: Message[] };
 type Upstream = {
@@ -188,7 +191,7 @@ const stored = async (id: string) => {
 	if (value.state === 'absent') {
 		const state = await new Promise<string>((resolve) => waiting.set(id, resolve));
 		waiting.delete(id);
-		if (state !== 'verified') throw new Error(refusal[state]);
+		if (state !== 'verified' && state !== 'partial') throw new Error(refusal[state]);
 		value = await local(`/api/chat?id=${id}`);
 	}
 	const ended = value.state === 'inaccessible' || value.state === 'confirmedRemoved';
@@ -222,7 +225,8 @@ const row = ({ id, title, updatedAt, fragment }: Summary) => {
 };
 const list = async (path: string, page: string | null) =>
 	(await local(`${path}&offset=${(Number(page ?? 1) - 1) * 100}`)).items.map(row);
-const output = ({ id, text, steps }: Message) => {
+const output = ({ id, text, steps: all }: Message) => {
+	const steps: Step[] = all.filter((step) => step.kind !== 'unknown');
 	const results = new Map(
 		steps.flatMap((step) => (step.kind === 'result' && step.call ? [[step.call, step]] : []))
 	);
@@ -288,7 +292,16 @@ const chat = ({ id, title, currentId, messages }: Body) => ({
 						content: message.text,
 						model: message.model ?? model.id,
 						done: true,
-						...(message.steps.length ? { output: output(message) } : {}),
+						cosAfterGap: message.afterGap,
+						cosUnknown: message.steps.filter((step) => step.kind === 'unknown'),
+						sources: message.sources.map((source) => ({
+							source: { name: source.title },
+							document: [source.snippet ?? source.url],
+							metadata: [{ source: source.url, name: source.title, external: true }]
+						})),
+						...(message.steps.some((step) => step.kind !== 'unknown')
+							? { output: output(message) }
+							: {}),
 						...(message.attachments.length
 							? {
 									files: message.attachments.map((file) => ({

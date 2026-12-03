@@ -26,7 +26,6 @@
 	let selectedCitation: any = null;
 
 	export const showSourceModal = (sourceId) => {
-		// "2#page" and 2 both name citation number 2
 		const number = typeof sourceId === 'string' ? parseInt(sourceId.split('#')[0]) : sourceId;
 		const citation = citations.find((citation) => citation.number === number);
 		if (citation) openCitation(citation, sourceId);
@@ -35,8 +34,6 @@
 	const openCitation = (citation, sourceId) => {
 		console.log('Showing citation modal for:', citation);
 
-		// A cited file opens beside the chat, at the cited page when one is known. Web pages,
-		// and files that cannot be previewed, show their retrieved text in the popup.
 		const metadata = citation.metadata?.[0];
 		const fileName = String(metadata?.name ?? citation.source?.name ?? '');
 		if (
@@ -53,7 +50,6 @@
 				file: {
 					id: metadata.file_id,
 					page: Number.isInteger(metadata.page) ? metadata.page + 1 : null,
-					// The cited passages of this file, each with its page and relevance
 					passages: (citation.document ?? [])
 						.map((text, i) => ({
 							text,
@@ -76,10 +72,8 @@
 
 		if (citation.source?.embed_url) {
 			const embedUrl = citation.source.embed_url;
-			// The embed panel renders anything it cannot read as a URL as raw HTML
 			if (typeof embedUrl === 'string' && (isValidHttpUrl(embedUrl) || embedUrl.startsWith('//'))) {
 				if (readOnly) {
-					// Open in new tab if readOnly
 					window.open(embedUrl, '_blank');
 					return;
 				} else {
@@ -104,7 +98,6 @@
 		}
 	};
 
-	// Passages read rather than searched for have no distance
 	const getDistances = (sources: any[]): number[] =>
 		sources
 			.flatMap((citation) => citation.distances ?? [])
@@ -119,7 +112,6 @@
 			return false;
 		}
 
-		// A single distance cannot be an outlier
 		if (distances.length === 1) {
 			return true;
 		}
@@ -163,7 +155,6 @@
 />
 
 {#if citations.length > 0}
-	{@const urlCitations = citations.filter((c) => c?.source?.name?.startsWith('http'))}
 	<div class=" py-1 -mx-0.5 w-full flex gap-1 items-center flex-wrap">
 		<button
 			class="text-xs font-normal text-base-600 dark:text-base-300 px-3.5 h-8 rounded-full hover:bg-base-100 dark:hover:bg-base-800 transition flex items-center gap-1 border border-base-50 dark:border-base-850/30"
@@ -175,31 +166,6 @@
 				showCitations = !showCitations;
 			}}
 		>
-			{#if urlCitations.length > 0}
-				<div class="flex -space-x-1 items-center">
-					{#each urlCitations.slice(0, 3) as citation, idx}
-						<img
-							src="https://www.google.com/s2/favicons?sz=32&domain={citation.source.name}"
-							alt="favicon"
-							class="size-4 rounded-full shrink-0 border border-base-0 dark:border-base-850 bg-base-0 dark:bg-base-900"
-							on:error={(e) => {
-								// LICENSE covers this Open WebUI fallback logo.
-								// Do not alter, remove, obscure, or replace it except as LICENSE permits:
-								// https://docs.openwebui.com/license.
-								e.target.src = '/favicon.png';
-							}}
-						/>
-					{/each}
-					{#if citations.length > 3}
-						<div
-							class="size-4 rounded-full shrink-0 border border-base-0 dark:border-base-850 bg-base-100 dark:bg-base-800 flex items-center justify-center text-[0.5rem] font-normal text-base-500 dark:text-base-400 whitespace-nowrap tracking-tighter"
-							aria-hidden="true"
-						>
-							+{citations.length - Math.min(urlCitations.length, 3)}
-						</div>
-					{/if}
-				</div>
-			{/if}
 			<div>
 				{#if citations.length === 1}
 					{$i18n.t('1 Source')}

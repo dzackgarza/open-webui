@@ -54,6 +54,7 @@
 
 	import Error from './Error.svelte';
 	import Citations from './Citations.svelte';
+	import Collapsible from '$lib/components/common/Collapsible.svelte';
 	import CodeExecutions from './CodeExecutions.svelte';
 	import ContentRenderer from './ContentRenderer.svelte';
 	import ContextCompactionLabel from './ContextCompactionLabel.svelte';
@@ -81,6 +82,7 @@
 		modelName?: string;
 		content: string;
 		output?: OutputItem[];
+		cosUnknown?: { id: string; contentType: string; text: string }[];
 		contextSummary?: string;
 		files?: { type: string; url: string }[];
 		timestamp: number;
@@ -935,6 +937,17 @@
 							class="w-full flex flex-col relative {edit ? 'hidden' : ''}"
 							id="response-content-container"
 						>
+							{#each message.cosUnknown ?? [] as block (block.id)}
+								<Collapsible
+									id="cos-unknown-{block.id}"
+									title="Unknown content: {block.contentType}"
+									className="w-full text-sm text-base-500"
+								>
+									<pre
+										slot="content"
+										class="mt-1 max-h-80 overflow-auto rounded-lg bg-base-50 p-2 text-xs whitespace-pre-wrap dark:bg-base-850">{block.text}</pre>
+								</Collapsible>
+							{/each}
 							{#if message.error !== true}
 								<ContentRenderer
 									id={`${chatId}-${message.id}`}

@@ -9,13 +9,12 @@
 	import { getContext, tick } from 'svelte';
 	import type { Writable } from 'svelte/store';
 	import { toast } from 'svelte-sonner';
-	import { config, mobile, settings, user, visibleControls } from '$lib/stores';
+	import { config, mobile, settings, user } from '$lib/stores';
 	import type { SettingsModalRequest } from '$lib/stores';
 	import { getUserSettings, updateUserSettings } from '$lib/apis/users';
 	import { getBackendConfig, getModels as _getModels } from '$lib/apis';
 
 	import Modal from '../common/Modal.svelte';
-	import Account from './Settings/Account.svelte';
 	import About from './Settings/About.svelte';
 	import General from './Settings/General.svelte';
 	import Interface from './Settings/Interface.svelte';
@@ -23,9 +22,7 @@
 	import Shortcuts from './Settings/Shortcuts.svelte';
 	import Audio from './Settings/Audio.svelte';
 	import DataControls from './Settings/DataControls.svelte';
-	import Usage from './Settings/Usage.svelte';
 	import ArchivedChats from './Settings/ArchivedChats.svelte';
-	import Personalization from './Settings/Personalization.svelte';
 	import LocalCopy from './Settings/LocalCopy.svelte';
 	import Search from '../icons/Search.svelte';
 	import ChevronRight from '../icons/ChevronRight.svelte';
@@ -373,41 +370,21 @@
 		});
 	}
 
-	const getAvailableSettings = (personalTabs: SettingsTab[], administratorTabs: SettingsTab[]) => {
-		const personalSettings = personalTabs.filter((tab) => {
-			if (tab.id === 'interface') {
-				return $user?.role === 'admin' || ($user?.permissions?.settings?.interface ?? true);
-			}
-
-			if (tab.id === 'audio') {
-				return (
-					$user?.role === 'admin' ||
-					($user?.permissions?.chat?.stt ?? true) ||
-					($user?.permissions?.chat?.tts ?? true) ||
-					($user?.permissions?.chat?.call ?? true)
-				);
-			}
-
-			if (tab.id === 'usage') {
-				return $visibleControls['settings.usage'];
-			}
-
-			if (tab.id === 'personalization') {
-				return (
-					$config?.features?.enable_memories &&
-					($user?.role === 'admin' || ($user?.permissions?.features?.memories ?? true))
-				);
-			}
-
-			return true;
-		});
-
-		return (
-			$user?.role === 'admin' ? [...personalSettings, ...administratorTabs] : personalSettings
-		).filter(
-			(tab) => tab.id !== 'admin:analytics' || ($config?.features?.enable_admin_analytics ?? true)
-		);
-	};
+	const sectionNine = [
+		'general',
+		'interface',
+		'shortcuts',
+		'account',
+		'usage',
+		'personalization',
+		'archived_chats',
+		'data_controls',
+		'cos_cache',
+		'cos_sync',
+		'cos_log'
+	];
+	const getAvailableSettings = (personalTabs: SettingsTab[]) =>
+		personalTabs.filter((tab) => sectionNine.includes(tab.id));
 
 	$: searchIndex = buildSettingsSearchIndex(availableSettings, english, $i18n, {
 		user: $user,
@@ -503,7 +480,7 @@
 	}
 
 	$: if ($config && $user) {
-		availableSettings = getAvailableSettings(allSettings, adminSettings);
+		availableSettings = getAvailableSettings(allSettings);
 	}
 </script>
 
@@ -839,12 +816,7 @@
 			{:else if selectedTab === 'shortcuts'}
 				<Shortcuts {saveSettings} />
 			{:else if selectedTab === 'personalization'}
-				<Personalization
-					{saveSettings}
-					on:save={() => {
-						toast.success($i18n.t('Settings saved successfully!'));
-					}}
-				/>
+				<LocalCopy group="cos_personalization" />
 			{:else if selectedTab === 'audio'}
 				<Audio
 					{saveSettings}
@@ -855,17 +827,13 @@
 			{:else if selectedTab === 'data_controls'}
 				<DataControls {saveSettings} />
 			{:else if selectedTab === 'usage'}
-				<Usage />
+				<LocalCopy group="cos_usage" />
 			{:else if selectedTab === 'archived_chats'}
 				<ArchivedChats />
 			{:else if selectedTab === 'cos_cache' || selectedTab === 'cos_sync' || selectedTab === 'cos_log'}
 				<LocalCopy group={selectedTab} />
 			{:else if selectedTab === 'account'}
-				<Account
-					saveHandler={() => {
-						toast.success($i18n.t('Settings saved successfully!'));
-					}}
-				/>
+				<LocalCopy group="cos_account" />
 			{:else if selectedTab === 'about'}
 				<About />
 			{:else if selectedTab === 'admin:general'}

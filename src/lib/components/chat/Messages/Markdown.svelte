@@ -19,7 +19,6 @@
 	marked.use(footnoteExtension(options));
 	marked.use(colonFenceExtension(options));
 	marked.use(disableSingleTilde);
-	// Also set by RichTextInput, but messages can render before any input mounts.
 	marked.use({ breaks: true });
 	marked.use({
 		extensions: [
@@ -52,7 +51,7 @@
 	export let topPadding = false;
 	export let allowEmbeds = false;
 	export let allowHtml = true;
-	export let allowRemoteContent = true;
+	export let allowRemoteContent = false;
 
 	setContext('markdown', {
 		get allowRemoteContent() {
@@ -93,7 +92,6 @@
 						['html', 'image', 'iframe', 'mention', 'details', 'colonFence'].includes(token.type))
 				) {
 					const raw = token.raw;
-					// Drop child tokens too, so blocked content cannot render through a nested renderer.
 					for (const key of Object.keys(token)) Reflect.deleteProperty(token, key);
 					Object.assign(token, { type: 'text', raw, text: raw });
 				}
@@ -118,7 +116,6 @@
 
 	$: updateHandler(content);
 
-	// Throttle parsing to once per animation frame while streaming
 	onDestroy(() => {
 		cancelAnimationFrame(pendingUpdate);
 	});
