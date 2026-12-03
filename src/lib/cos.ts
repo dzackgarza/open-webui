@@ -1,3 +1,5 @@
+import { writable } from 'svelte/store';
+
 type Summary = { id: string; title: string; updatedAt: string; fragment?: string | null };
 type Body = {
 	id: string;
@@ -21,15 +23,20 @@ export const local = async (path: string, body?: object) => {
 	return value;
 };
 
+export const freshness = writable<Record<string, { state: string; readAt: string | null }>>({});
 const waiting = new Map<string, (state: string) => void>();
 new EventSource(`/api/events?key=${nonce}`).onmessage = ({ data }) => {
 	const event = JSON.parse(data);
-	if (event.kind === 'chat') waiting.get(event.id)?.(event.state);
+	if (event.kind === 'chat') {
+		waiting.get(event.id)?.(event.state);
+		window.dispatchEvent(new CustomEvent('cos-chat', { detail: event }));
+	}
 	if (event.kind === 'list' || event.kind === 'snapshot') window.dispatchEvent(new Event('cos-list'));
-	if (event.kind === 'upstream' || event.kind === 'sync') window.dispatchEvent(new Event('cos-upstream'));
+	if (event.kind === 'upstream' || event.kind === 'sync')
+		window.dispatchEvent(new CustomEvent('cos-upstream', { detail: event }));
 };
 const at = (time: string) => new Date(time).toLocaleString();
-const refusal: Record<string, string> = {
+export const refusal: Record<string, string> = {
 	limited: 'ChatGPT limits full reads of chats now. The banner gives the time. Open this chat again after it.',
 	'too long': 'ChatGPT refused to give this chat: it is too long for one read.',
 	refused: 'ChatGPT refused this chat. The activity log has the answer.',
@@ -45,6 +52,7 @@ const stored = async (id: string) => {
 		if (state !== 'verified') throw new Error(refusal[state]);
 		value = await local(`/api/chat?id=${id}`);
 	}
+	freshness.update((known) => ({ ...known, [id]: { state: value.state, readAt: value.readAt ?? null } }));
 	if (!value.messages) throw new Error(refusal[value.state]);
 	return value;
 };

@@ -1787,6 +1787,12 @@
 		return promise;
 	};
 
+	const reloadStored = (event: Event) => {
+		const { id, state } = (event as CustomEvent<{ id: string; state: string }>).detail;
+		if (id === $chatId && chat?.id === id && ['verified', 'partial', 'stale'].includes(state))
+			void refreshChat();
+	};
+
 	const syncChatRoom = (socket: typeof $socket, id: string, temporary: boolean) => {
 		const next = socket?.connected && id && !temporary && !isTemporaryChatId(id) ? id : '';
 		if (next === joinedChatId) return;
@@ -2284,6 +2290,7 @@
 		console.log('mounted');
 		if (!embedded && appLayout) appLayout.initNewChat = initNewChat;
 		window.addEventListener('message', onMessageHandler);
+		window.addEventListener('cos-chat', reloadStored);
 		$socket?.on('events', chatEventHandler);
 		$socket?.on('connect', handleSocketConnect);
 		$socket?.on('disconnect', clearTyping);
@@ -2386,6 +2393,7 @@
 				chatTitle.set('');
 
 				window.removeEventListener('message', onMessageHandler);
+				window.removeEventListener('cos-chat', reloadStored);
 				$socket?.off('events', chatEventHandler);
 				$socket?.off('connect', handleSocketConnect);
 				$socket?.off('disconnect', clearTyping);

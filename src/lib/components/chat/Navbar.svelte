@@ -33,6 +33,7 @@
 	import SplitPanel from '../icons/SplitPanel.svelte';
 	import { isTemporaryChatId } from '$lib/utils/chatId';
 	import ChatParticipants from '$lib/components/common/ChatParticipants.svelte';
+	import CosFreshness from './CosFreshness.svelte';
 
 	const i18n: any = getContext('i18n');
 
@@ -48,7 +49,6 @@
 	export let tabTitleEditor: Snippet | undefined = undefined;
 	export let tabActions: Snippet | undefined = undefined;
 	export let tabBarActions: Snippet | undefined = undefined;
-	/** The chat menu, owned by Chat so main and side chats share it. */
 	export let chatMenu: Snippet | undefined = undefined;
 	export let chatStatus: Snippet | undefined = undefined;
 	$: tabActions = renderChatActions;
@@ -231,7 +231,6 @@
 				</div>
 
 				<div class="lg:mr-1 flex flex-none items-center gap-2 self-center">
-					<!-- <div class="md:hidden flex self-center w-[0.0625rem] h-5 mx-2 bg-base-300 dark:bg-stone-700" /> -->
 
 					{#if !tabbed}{@render renderChatActions()}{/if}
 
@@ -251,6 +250,10 @@
 			</div>
 		</div>
 	</div>
+
+	{#if chat?.id && !$temporaryChat}
+		<CosFreshness />
+	{/if}
 
 	{#if !tabbed && $temporaryChat && isTemporaryChatId($chatId)}
 		<div class=" w-full z-30 text-center">

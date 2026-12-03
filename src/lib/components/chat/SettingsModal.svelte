@@ -26,6 +26,7 @@
 	import Usage from './Settings/Usage.svelte';
 	import ArchivedChats from './Settings/ArchivedChats.svelte';
 	import Personalization from './Settings/Personalization.svelte';
+	import LocalCopy from './Settings/LocalCopy.svelte';
 	import Search from '../icons/Search.svelte';
 	import ChevronRight from '../icons/ChevronRight.svelte';
 	import DatabaseSettings from '../icons/DatabaseSettings.svelte';
@@ -149,10 +150,12 @@
 		data_controls: $i18n.t('Data'),
 		usage: $i18n.t('Data'),
 		archived_chats: $i18n.t('Data'),
+		cos_cache: $i18n.t('Data'),
+		cos_sync: $i18n.t('Data'),
+		cos_log: $i18n.t('Data'),
 		account: $i18n.t('Profile'),
 		about: $i18n.t('Profile')
 	};
-	// $i18n.t('Experience');
 	$: adminSettingGroups = {
 		'admin:general': $i18n.t('System'),
 		'admin:authentication': $i18n.t('System'),
@@ -175,12 +178,8 @@
 		$i18n.t('General');
 	const shouldShowSettingGroup = (tabIds: string[], index: number) =>
 		index === 0 || settingGroupTitle(tabIds[index]) !== settingGroupTitle(tabIds[index - 1]);
-	// Code Execution and Pipelines are kept for existing setups, so they sit behind a closed
-	// "Legacy" row at the end of Tools. It opens on click, when one of them gets selected, or
-	// while searching.
 	const legacyAdminTabs = ['admin:code-execution', 'admin:pipelines'];
 	let showLegacyTabs = false;
-	// Open once when a legacy tab becomes selected, but leave it collapsible afterwards.
 	$: if (legacyAdminTabs.includes(selectedTab)) showLegacyTabs = true;
 	$: legacyTabsOpen = showLegacyTabs || search.trim() !== '';
 	const settingGroupHeadingClass = (first: boolean) =>
@@ -244,6 +243,13 @@
 			title: $i18n.t('settings.personal.archivedChats.title'),
 			searchPrefixes: ['settings.personal.archivedChats.']
 		},
+		...(
+			[
+				['cos_cache', 'Cache'],
+				['cos_sync', 'Synchronize'],
+				['cos_log', 'Activity log']
+			] as const
+		).map(([id, title]) => ({ id, titleKey: title, title, searchPrefixes: [] })),
 		{
 			id: 'account',
 			titleKey: 'settings.personal.account.title',
@@ -699,6 +705,19 @@
 								<ArchiveBox className="size-3.5" strokeWidth="2" />
 								<span>{$i18n.t('settings.personal.archivedChats.title')}</span>
 							</button>
+						{:else if tabId.startsWith('cos_')}
+							<button
+								role="tab"
+								aria-controls="tab-{tabId}"
+								aria-selected={selectedTab === tabId}
+								class={tabButtonClass(selectedTab === tabId)}
+								on:click={() => {
+									selectTab(tabId);
+								}}
+							>
+								<DatabaseSettings className="size-3.5" strokeWidth="2" />
+								<span>{allSettings.find((tab) => tab.id === tabId)?.title}</span>
+							</button>
 						{:else if tabId === 'account'}
 							<button
 								role="tab"
@@ -757,7 +776,6 @@
 									showLegacyTabs = !showLegacyTabs;
 								}}
 							>
-								<!-- Small chevron in an icon-sized slot, so the label lines up with the tabs. -->
 								<span class="flex size-3.5 shrink-0 items-center justify-center">
 									<ChevronRight
 										className="size-2.5 transition-transform duration-75 {legacyTabsOpen
@@ -840,6 +858,8 @@
 				<Usage />
 			{:else if selectedTab === 'archived_chats'}
 				<ArchivedChats />
+			{:else if selectedTab === 'cos_cache' || selectedTab === 'cos_sync' || selectedTab === 'cos_log'}
+				<LocalCopy group={selectedTab} />
 			{:else if selectedTab === 'account'}
 				<Account
 					saveHandler={() => {
