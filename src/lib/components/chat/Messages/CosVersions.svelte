@@ -1,0 +1,98 @@
+<script lang="ts">
+	import { getContext } from 'svelte';
+	import { later } from '$lib/cos';
+	import Modal from '$lib/components/common/Modal.svelte';
+	import Markdown from './Markdown.svelte';
+	import ChevronLeftIcon from '$lib/components/icons/ChevronLeft.svelte';
+	import ChevronRightIcon from '$lib/components/icons/ChevronRight.svelte';
+
+	type Shown = { id: string; parentId: string | null; childrenIds: string[]; content: string };
+
+	const i18n = getContext('i18n');
+
+	export let show = false;
+	export let chatId: string;
+	export let current: string;
+	export let siblings: string[];
+	export let messages: Record<string, Shown>;
+
+	let index = 0;
+	$: if (show) index = siblings.indexOf(current);
+	$: shown = messages[siblings[index]];
+	$: reply = shown?.childrenIds.map((id) => messages[id]).at(-1) ?? null;
+	$: isCurrent = siblings[index] === current;
+</script>
+
+<Modal bind:show size="lg" ariaLabel={$i18n.t('Versions')}>
+	<div class="flex max-h-[80vh] flex-col gap-2 p-2 text-[0.8125rem]" id="cos-versions">
+		<div class="flex flex-wrap items-center gap-1">
+			<button
+				type="button"
+				class="rounded-lg p-1 hover:bg-base-100 disabled:opacity-40 dark:hover:bg-base-800"
+				aria-label={$i18n.t('Previous version')}
+				disabled={index === 0}
+				on:click={() => (index -= 1)}
+			>
+				<ChevronLeftIcon className="size-4" />
+			</button>
+			<span class="whitespace-nowrap font-medium tabular-nums" id="cos-version-label"
+				>{isCurrent ? $i18n.t('Current version') : `${$i18n.t('Version')} ${index + 1}`}</span
+			>
+			<button
+				type="button"
+				class="rounded-lg p-1 hover:bg-base-100 disabled:opacity-40 dark:hover:bg-base-800"
+				aria-label={$i18n.t('Next version')}
+				disabled={index === siblings.length - 1}
+				on:click={() => (index += 1)}
+			>
+				<ChevronRightIcon className="size-4" />
+			</button>
+			<span class="text-base-500 tabular-nums">{index + 1}/{siblings.length}</span>
+			<div class="ml-auto flex flex-wrap items-center justify-end gap-1">
+				{#if !isCurrent}
+					<button
+						type="button"
+						class="whitespace-nowrap rounded-lg px-2 py-1 hover:bg-base-100 dark:hover:bg-base-800"
+						on:click={() => (index = siblings.indexOf(current))}
+						>{$i18n.t('Return to current version')}</button
+					>
+					<button
+						type="button"
+						disabled
+						class="cursor-not-allowed whitespace-nowrap rounded-lg px-2 py-1 opacity-40"
+						title={later}
+						aria-label={`${$i18n.t('Branch in new chat')}: ${later}`}
+						>{$i18n.t('Branch in new chat')}</button
+					>
+				{/if}
+				<button
+					type="button"
+					class="whitespace-nowrap rounded-lg px-2 py-1 hover:bg-base-100 dark:hover:bg-base-800"
+					on:click={() => (show = false)}>{$i18n.t('Close')}</button
+				>
+			</div>
+		</div>
+		{#if shown}
+			<div class="flex min-h-0 flex-col gap-3 overflow-y-auto" id="cos-version-content">
+				<div class="self-end rounded-3xl bg-base-50 px-4 py-2 dark:bg-base-850">
+					<Markdown
+						id={`cos-version-${shown.id}`}
+						{chatId}
+						messageId={shown.id}
+						content={shown.content}
+					/>
+				</div>
+				{#if reply}
+					<div class="markdown-prose">
+						<Markdown
+							id={`cos-version-${reply.id}`}
+							{chatId}
+							messageId={reply.id}
+							content={reply.content}
+						/>
+					</div>
+				{/if}
+			</div>
+		{/if}
+	</div>
+</Modal>

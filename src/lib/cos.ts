@@ -127,7 +127,10 @@ export const storedDraft = async (chat: string | null) => {
 	return draft ? JSON.stringify({ prompt: draft.text }) : null;
 };
 
-export const freshness = writable<Record<string, { state: string; readAt: string | null }>>({});
+export const activityOpen = writable(false);
+export const freshness = writable<
+	Record<string, { state: string; readAt: string | null; serverRunning: boolean }>
+>({});
 const waiting = new Map<string, (state: string) => void>();
 const events = new EventSource(`/api/events?key=${nonce}`);
 events.onopen = () => {
@@ -169,7 +172,11 @@ const stored = async (id: string) => {
 	const ended = value.state === 'inaccessible' || value.state === 'confirmedRemoved';
 	freshness.update((known) => ({
 		...known,
-		[id]: { state: value.state, readAt: (ended ? value.stateAt : value.readAt) ?? null }
+		[id]: {
+			state: value.state,
+			readAt: (ended ? value.stateAt : value.readAt) ?? null,
+			serverRunning: value.serverRunning === true
+		}
 	}));
 	if (!value.messages) throw new Error(refusal[value.state]);
 	return value;

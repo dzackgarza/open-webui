@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { toast } from 'svelte-sonner';
-	import { later } from '$lib/cos';
+	import { activityOpen, later, local, mutationReason } from '$lib/cos';
 	import { onMount, tick, getContext, setContext } from 'svelte';
 	import type { AppLayoutContext } from '$lib/types';
 
@@ -326,6 +326,29 @@
 					console.log('Shortcut triggered: TOGGLE_CONTROLS');
 					event.preventDefault();
 					showTabs.set(!$showTabs);
+				} else if (shortcut === Shortcut.ARCHIVE_CHAT) {
+					event.preventDefault();
+					const id = $chatId;
+					if (!id) return;
+					if ($mutationReason) {
+						toast.info(`${$i18n.t('Archive')}: ${$mutationReason}`);
+						return;
+					}
+					const result = await local('/api/operation', { kind: 'archive', id }).catch(
+						(error: Error) => ({ state: 'refused', reason: error.message })
+					);
+					if (result.state === 'refused') toast.error(`${result.reason}. The chat did not change.`);
+					else {
+						toast.success($i18n.t('The chat is archived.'));
+						await goto('/');
+					}
+				} else if (shortcut === Shortcut.OPEN_ACTIVITY) {
+					event.preventDefault();
+					activityOpen.set(!$activityOpen);
+				} else if (shortcut === Shortcut.GO_TO_START || shortcut === Shortcut.GO_TO_END) {
+					event.preventDefault();
+					const thread = document.getElementById('messages-container');
+					thread?.scrollTo({ top: shortcut === Shortcut.GO_TO_START ? 0 : thread.scrollHeight });
 				} else if (shortcut === Shortcut.DELETE_CHAT) {
 					console.log('Shortcut triggered: DELETE_CHAT');
 					event.preventDefault();

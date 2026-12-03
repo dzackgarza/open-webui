@@ -48,6 +48,8 @@
 
 	$: {
 		const allShortcuts = Object.entries(shortcuts).filter(([id, shortcut]) => {
+			const key = id as Shortcut;
+			if (!isConfigurableShortcut(key) || !$keybindings[key]) return false;
 			if (
 				id === Shortcut.NEW_TEMPORARY_CHAT &&
 				!canUseTemporaryChats({ user: $user, config: null })
@@ -89,7 +91,6 @@
 	};
 
 	const getConflict = (id: Shortcut, chord: string): Shortcut | null => {
-		// Modals always close on Esc on their own, so sharing it is not a conflict
 		if (!isConfigurableShortcut(id) || !chord || chord === 'Escape') return null;
 		for (const [otherId, otherChord] of Object.entries($keybindings)) {
 			if (otherId !== id && formatChord(otherChord) === formatChord(chord))
@@ -190,52 +191,6 @@
 					aria-labelledby="shortcut-category-{categoryIndex}"
 					class="divide-y divide-base-100/70 dark:divide-base-0/[0.03]"
 				>
-					<!-- {$i18n.t('Chat')} -->
-					<!-- {$i18n.t('Global')} -->
-					<!-- {$i18n.t('Input')} -->
-					<!-- {$i18n.t('Message')} -->
-
-					<!-- {$i18n.t('New Chat')} -->
-					<!-- {$i18n.t('New Temporary Chat')} -->
-					<!-- {$i18n.t('Delete Chat')} -->
-					<!-- {$i18n.t('Open Model Selector')} -->
-					<!-- {$i18n.t('Toggle Dictation')} -->
-					<!-- {$i18n.t('Navigate to Previous Chat')} -->
-					<!-- {$i18n.t('Navigate to Next Chat')} -->
-					<!-- {$i18n.t('Search')} -->
-					<!-- {$i18n.t('Open Settings')} -->
-					<!-- {$i18n.t('Show Shortcuts')} -->
-					<!-- {$i18n.t('Toggle Sidebar')} -->
-					<!-- {$i18n.t('Toggle Controls')} -->
-					<!-- {$i18n.t('Close Modal')} -->
-					<!-- {$i18n.t('Focus Chat Input')} -->
-					<!-- {$i18n.t('Accept Autocomplete Generation\nJump to Prompt Variable')} -->
-					<!-- {$i18n.t('Prevent File Creation')} -->
-					<!-- {$i18n.t('Attach File From Knowledge')} -->
-					<!-- {$i18n.t('Add Custom Prompt')} -->
-					<!-- {$i18n.t('Talk to Model')} -->
-					<!-- {$i18n.t('Generate Message Pair')} -->
-					<!-- {$i18n.t('Regenerate Response')} -->
-					<!-- {$i18n.t('Allow Tool Call')} -->
-					<!-- {$i18n.t('Deny Tool Call')} -->
-					<!-- {$i18n.t('Stop Generating')} -->
-					<!-- {$i18n.t('Edit Last Message')} -->
-					<!-- {$i18n.t('Copy Last Response')} -->
-					<!-- {$i18n.t('Copy Last Code Block')} -->
-
-					<!-- {$i18n.t('Only active when "Paste Large Text as File" setting is toggled on.')} -->
-					<!-- {$i18n.t('Only active when the chat input is in focus.')} -->
-					<!-- {$i18n.t('Only active when a tool call is waiting for approval.')} -->
-					<!-- {$i18n.t('Only active when the chat input is in focus and an LLM is generating a response.')} -->
-					<!-- {$i18n.t('Only can be triggered when the chat input is in focus.')} -->
-
-					<!-- {$i18n.t('Voice')} -->
-					<!-- {$i18n.t('Toggle Mute')} -->
-					<!-- {$i18n.t('Only active during Voice Mode.')} -->
-					<!-- {$i18n.t('Reset Defaults')} -->
-					<!-- {$i18n.t('Press keys...')} -->
-					<!-- {$i18n.t('Unassigned')} -->
-					<!-- {$i18n.t('Also bound to {{action}}')} -->
 					{#each items as { id, shortcut }}
 						{@const configurable = isConfigurableShortcut(id)}
 						{@const chord = configurable ? $keybindings[id] : ''}

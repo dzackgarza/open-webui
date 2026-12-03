@@ -25,6 +25,8 @@
 	import ProfilePreview from '$lib/components/channel/Messages/Message/ProfilePreview.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import { later } from '$lib/cos';
+	import CosVersions from './CosVersions.svelte';
+	import ClockRotateRight from '$lib/components/icons/ClockRotateRight.svelte';
 	import FileItem from '$lib/components/common/FileItem.svelte';
 	import Markdown from './Markdown.svelte';
 	import Image from '$lib/components/common/Image.svelte';
@@ -65,6 +67,7 @@
 	let showDeleteConfirm = false;
 
 	let messageIndexEdit = false;
+	let showVersions = false;
 
 	let edit = false;
 	let editedContent = '';
@@ -459,76 +462,27 @@
 						</Tooltip>
 					{/if}
 
-					{#if !compactPreview && (!chatBubble || !isOwn)}
-						{#if siblings.length > 1}
-							<div class="flex self-center" dir="ltr">
-								<button
-									aria-label={$i18n.t('Previous message')}
-									class="self-center inline-flex size-7 shrink-0 items-center justify-center p-1.5 hover:bg-base-1000/5 dark:hover:bg-base-0/5 dark:hover:text-base-400 hover:text-base-600 rounded-md transition previous-message-button"
-									on:click={() => {
-										showPreviousMessage(message);
-									}}
-								>
-									<ChevronRightIcon className="size-4 rotate-180" />
-								</button>
-
-								{#if messageIndexEdit}
-									<div
-										class="text-sm flex justify-center font-normal self-center dark:text-base-500 min-w-fit"
-									>
-										<input
-											aria-label={$i18n.t('Message number')}
-											id="message-index-input-{message.id}"
-											type="number"
-											value={siblings.indexOf(message.id) + 1}
-											min="1"
-											max={siblings.length}
-											on:focus={(e) => {
-												e.target.select();
-											}}
-											on:blur={(e) => {
-												gotoMessage(message, e.target.value - 1);
-												messageIndexEdit = false;
-											}}
-											on:keydown={(e) => {
-												if (e.key === 'Enter') {
-													gotoMessage(message, e.target.value - 1);
-													messageIndexEdit = false;
-												}
-											}}
-											class="bg-transparent font-normal self-center dark:text-base-500 min-w-fit outline-hidden"
-										/>/{siblings.length}
-									</div>
-								{:else}
-									<!-- svelte-ignore a11y-no-static-element-interactions -->
-									<div
-										class="text-sm tracking-widest font-normal self-center dark:text-base-500 min-w-fit"
-										on:dblclick={async () => {
-											messageIndexEdit = true;
-
-											await tick();
-											const input = document.getElementById(`message-index-input-${message.id}`);
-											if (input) {
-												input.focus();
-												input.select();
-											}
-										}}
-									>
-										{siblings.indexOf(message.id) + 1}/{siblings.length}
-									</div>
-								{/if}
-
-								<button
-									aria-label={$i18n.t('Next message')}
-									class="self-center inline-flex size-7 shrink-0 items-center justify-center p-1.5 hover:bg-base-1000/5 dark:hover:bg-base-0/5 dark:hover:text-base-400 hover:text-base-600 rounded-md transition next-message-button"
-									on:click={() => {
-										showNextMessage(message);
-									}}
-								>
-									<ChevronRightIcon className="size-4" />
-								</button>
-							</div>
-						{/if}
+					{#if !compactPreview && siblings.length > 1}
+						<Tooltip content={$i18n.t('See versions')} placement="bottom">
+							<button
+								type="button"
+								class="{($settings?.highContrastMode ?? false)
+									? ''
+									: 'hover-reveal'} inline-flex h-7 shrink-0 items-center justify-center gap-0.5 px-1.5 hover:bg-base-1000/5 dark:hover:bg-base-0/5 rounded-lg dark:hover:text-base-400 hover:text-base-600 transition see-versions-button"
+								aria-label={$i18n.t('See versions')}
+								on:click={() => (showVersions = true)}
+							>
+								<ClockRotateRight className="size-4" />
+								<span class="text-[0.6875rem] tabular-nums">{siblings.length}</span>
+							</button>
+						</Tooltip>
+						<CosVersions
+							bind:show={showVersions}
+							{chatId}
+							current={message.id}
+							{siblings}
+							messages={history.messages}
+						/>
 					{/if}
 					{#if !compactPreview}
 						<Tooltip content={`${$i18n.t('Edit message')}: ${later}`} placement="bottom">
@@ -559,78 +513,6 @@
 								<CopyIcon />
 							</button>
 						</Tooltip>
-					{/if}
-
-					{#if !compactPreview && chatBubble && isOwn}
-						{#if siblings.length > 1}
-							<div class="flex self-center" dir="ltr">
-								<button
-									aria-label={$i18n.t('Previous message')}
-									class="self-center inline-flex size-7 shrink-0 items-center justify-center p-1.5 hover:bg-base-1000/5 dark:hover:bg-base-0/5 dark:hover:text-base-400 hover:text-base-600 rounded-md transition previous-message-button"
-									on:click={() => {
-										showPreviousMessage(message);
-									}}
-								>
-									<ChevronRightIcon className="size-4 rotate-180" />
-								</button>
-
-								{#if messageIndexEdit}
-									<div
-										class="text-sm flex justify-center font-normal self-center dark:text-base-500 min-w-fit"
-									>
-										<input
-											aria-label={$i18n.t('Message number')}
-											id="message-index-input-{message.id}"
-											type="number"
-											value={siblings.indexOf(message.id) + 1}
-											min="1"
-											max={siblings.length}
-											on:focus={(e) => {
-												e.target.select();
-											}}
-											on:blur={(e) => {
-												gotoMessage(message, e.target.value - 1);
-												messageIndexEdit = false;
-											}}
-											on:keydown={(e) => {
-												if (e.key === 'Enter') {
-													gotoMessage(message, e.target.value - 1);
-													messageIndexEdit = false;
-												}
-											}}
-											class="bg-transparent font-normal self-center dark:text-base-500 min-w-fit outline-hidden"
-										/>/{siblings.length}
-									</div>
-								{:else}
-									<!-- svelte-ignore a11y-no-static-element-interactions -->
-									<div
-										class="text-sm tracking-widest font-normal self-center dark:text-base-500 min-w-fit"
-										on:dblclick={async () => {
-											messageIndexEdit = true;
-
-											await tick();
-											const input = document.getElementById(`message-index-input-${message.id}`);
-											if (input) {
-												input.focus();
-												input.select();
-											}
-										}}
-									>
-										{siblings.indexOf(message.id) + 1}/{siblings.length}
-									</div>
-								{/if}
-
-								<button
-									aria-label={$i18n.t('Next message')}
-									class="self-center inline-flex size-7 shrink-0 items-center justify-center p-1.5 hover:bg-base-1000/5 dark:hover:bg-base-0/5 dark:hover:text-base-400 hover:text-base-600 rounded-md transition next-message-button"
-									on:click={() => {
-										showNextMessage(message);
-									}}
-								>
-									<ChevronRightIcon className="size-4" />
-								</button>
-							</div>
-						{/if}
 					{/if}
 				</div>
 			{/if}

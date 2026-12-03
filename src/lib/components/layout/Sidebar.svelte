@@ -136,9 +136,10 @@
 	import ChartBarIcon from '../icons/ChartBar.svelte';
 	import ChatBubbleDottedIcon from '../icons/ChatBubbleDotted.svelte';
 	import BellIcon from '../icons/Bell.svelte';
+	import CosActivity from './CosActivity.svelte';
 	import SparklesIcon from './Sidebar/icons/Sparkles.svelte';
 	import PlusIcon from './Sidebar/icons/Plus.svelte';
-	import { local } from '$lib/cos';
+	import { activityOpen, local } from '$lib/cos';
 
 	const DEFAULT_PINNED_ITEMS = ['notes', 'workspace'];
 
@@ -1100,6 +1101,7 @@
 		></div>
 	{/if}
 
+	<CosActivity />
 	<SearchModal
 		bind:show={$showSearch}
 		onClose={() => {
@@ -1441,12 +1443,19 @@
 							>
 						</div>
 						<div class="px-1 flex text-base-700 dark:text-base-300">
-							<Unavailable
-								variant="row"
-								label={$i18n.t('Activity')}
-								reason={$i18n.t('Not yet available (T031)')}
-								><BellIcon className="size-4" strokeWidth="1.5" /></Unavailable
+							<button
+								id="sidebar-activity-button"
+								class="group grow flex items-center space-x-2 rounded-xl px-2 py-1.5 hover:bg-base-100 dark:hover:bg-base-900 transition outline-none"
+								type="button"
+								on:click={() => activityOpen.set(true)}
 							>
+								<div class="self-center flex size-4 shrink-0 items-center justify-center">
+									<BellIcon className="size-4" strokeWidth="1.5" />
+								</div>
+								<div class="flex flex-1 self-center translate-y-[0.5px]">
+									<div class=" self-center text-[0.8125rem] leading-5">{$i18n.t('Activity')}</div>
+								</div>
+							</button>
 						</div>
 					</div>
 

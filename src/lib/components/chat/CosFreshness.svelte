@@ -44,9 +44,19 @@
 		class="flex w-full min-w-0 items-center gap-2 bg-base-0 px-3 py-0.5 text-xs text-base-500 dark:bg-base-900 dark:text-base-400"
 		role="status"
 	>
-		<span class="min-w-0 truncate" title={record.readAt ? new Date(record.readAt).toLocaleString() : ''}>
+		<span
+			class="min-w-0 truncate"
+			title={record.readAt ? new Date(record.readAt).toLocaleString() : ''}
+		>
 			{note || line[record.state](hhmm(record.readAt))}
 		</span>
+		{#if record.serverRunning}
+			<span
+				class="shrink-0 rounded-sm bg-base-100 px-1.5 text-base-600 dark:bg-base-800 dark:text-base-300"
+				title="The server flag says that a turn runs, and no send of this client runs in this chat. The flag is not proof."
+				>running not confirmed</span
+			>
+		{/if}
 		<button
 			type="button"
 			class="shrink-0 rounded-lg px-1.5 py-0.5 text-base-600 transition hover:bg-base-50 hover:text-base-900 disabled:cursor-not-allowed disabled:opacity-50 dark:text-base-300 dark:hover:bg-base-800 dark:hover:text-base-0"

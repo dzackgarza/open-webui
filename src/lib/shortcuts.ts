@@ -17,7 +17,6 @@ type ShortcutRegistry = {
 };
 
 export enum Shortcut {
-	// Workspace tabs
 	QUICK_OPEN = 'quickOpen',
 	VOICE_NOTE = 'voiceNote',
 	OPEN_FILES = 'openFiles',
@@ -32,7 +31,6 @@ export enum Shortcut {
 	PREVIOUS_TAB = 'prevTab',
 	TOGGLE_SPLIT = 'toggleSplit',
 
-	//Chat
 	NEW_CHAT = 'newChat',
 	NEW_TEMPORARY_CHAT = 'newTemporaryChat',
 	DELETE_CHAT = 'deleteChat',
@@ -40,8 +38,11 @@ export enum Shortcut {
 	TOGGLE_DICTATION = 'toggleDictation',
 	NAVIGATE_CHAT_UP = 'navigateChatUp',
 	NAVIGATE_CHAT_DOWN = 'navigateChatDown',
+	ARCHIVE_CHAT = 'archiveChat',
+	OPEN_ACTIVITY = 'openActivity',
+	GO_TO_START = 'goToStart',
+	GO_TO_END = 'goToEnd',
 
-	//Global
 	SEARCH = 'search',
 	OPEN_SETTINGS = 'openSettings',
 	SHOW_SHORTCUTS = 'showShortcuts',
@@ -49,7 +50,6 @@ export enum Shortcut {
 	TOGGLE_CONTROLS = 'toggleControls',
 	CLOSE_MODAL = 'closeModal',
 
-	//Input
 	FOCUS_INPUT = 'focusInput',
 	CLEAR_INPUT_SELECTIONS = 'clearInputSelections',
 	ACCEPT_AUTOCOMPLETE = 'acceptAutocomplete',
@@ -59,7 +59,6 @@ export enum Shortcut {
 	ADD_PROMPT = 'addPrompt',
 	TALK_TO_MODEL = 'talkToModel',
 
-	//Message
 	GENERATE_MESSAGE_PAIR = 'generateMessagePair',
 	REGENERATE_RESPONSE = 'regenerateResponse',
 	ALLOW_TOOL_CALL = 'allowToolCall',
@@ -68,7 +67,6 @@ export enum Shortcut {
 	COPY_LAST_RESPONSE = 'copyLastResponse',
 	STOP_GENERATING = 'stopGenerating',
 
-	//Voice
 	TOGGLE_MUTE = 'toggleMute'
 }
 
@@ -95,6 +93,10 @@ export const CONFIGURABLE_SHORTCUTS = [
 	Shortcut.TOGGLE_DICTATION,
 	Shortcut.NAVIGATE_CHAT_UP,
 	Shortcut.NAVIGATE_CHAT_DOWN,
+	Shortcut.ARCHIVE_CHAT,
+	Shortcut.OPEN_ACTIVITY,
+	Shortcut.GO_TO_START,
+	Shortcut.GO_TO_END,
 	Shortcut.SEARCH,
 	Shortcut.OPEN_SETTINGS,
 	Shortcut.SHOW_SHORTCUTS,
@@ -115,40 +117,44 @@ export type ConfigurableShortcut = (typeof CONFIGURABLE_SHORTCUTS)[number];
 export type KeybindingsMap = Record<ConfigurableShortcut, string>;
 
 export const DEFAULT_KEYBINDINGS: KeybindingsMap = {
-	[Shortcut.QUICK_OPEN]: 'Cmd+P',
-	[Shortcut.VOICE_NOTE]: 'Cmd+Alt+M',
-	[Shortcut.OPEN_FILES]: 'Cmd+Shift+E',
-	[Shortcut.OPEN_DESKTOP]: 'Cmd+Alt+D',
-	[Shortcut.NEW_CHAT_TAB]: 'Cmd+Alt+O',
-	[Shortcut.OPEN_COMMENTS]: 'Cmd+Shift+Y',
+	[Shortcut.QUICK_OPEN]: '',
+	[Shortcut.VOICE_NOTE]: '',
+	[Shortcut.OPEN_FILES]: '',
+	[Shortcut.OPEN_DESKTOP]: '',
+	[Shortcut.NEW_CHAT_TAB]: '',
+	[Shortcut.OPEN_COMMENTS]: '',
 
-	[Shortcut.NEW_FILE]: 'Cmd+Alt+N',
-	[Shortcut.NEW_TERMINAL]: 'Ctrl+`',
-	[Shortcut.NEW_BROWSER]: 'Cmd+Shift+B',
-	[Shortcut.CLOSE_TAB]: 'Cmd+W',
-	[Shortcut.NEXT_TAB]: 'Cmd+Shift+]',
-	[Shortcut.PREVIOUS_TAB]: 'Cmd+Shift+[',
-	[Shortcut.TOGGLE_SPLIT]: 'Cmd+\\',
+	[Shortcut.NEW_FILE]: '',
+	[Shortcut.NEW_TERMINAL]: '',
+	[Shortcut.NEW_BROWSER]: '',
+	[Shortcut.CLOSE_TAB]: '',
+	[Shortcut.NEXT_TAB]: '',
+	[Shortcut.PREVIOUS_TAB]: '',
+	[Shortcut.TOGGLE_SPLIT]: '',
 
 	[Shortcut.NEW_CHAT]: 'Cmd+Shift+O',
-	[Shortcut.NEW_TEMPORARY_CHAT]: "Cmd+Shift+'",
+	[Shortcut.NEW_TEMPORARY_CHAT]: '',
 	[Shortcut.DELETE_CHAT]: 'Cmd+Shift+Backspace',
 	[Shortcut.OPEN_MODEL_SELECTOR]: 'Cmd+Shift+M',
-	[Shortcut.TOGGLE_DICTATION]: 'Cmd+Shift+L',
+	[Shortcut.TOGGLE_DICTATION]: '',
 	[Shortcut.NAVIGATE_CHAT_UP]: '',
 	[Shortcut.NAVIGATE_CHAT_DOWN]: '',
+	[Shortcut.ARCHIVE_CHAT]: 'Cmd+Shift+L',
+	[Shortcut.OPEN_ACTIVITY]: 'Cmd+Alt+U',
+	[Shortcut.GO_TO_START]: 'Cmd+Shift+ArrowUp',
+	[Shortcut.GO_TO_END]: 'Cmd+Shift+ArrowDown',
 	[Shortcut.SEARCH]: 'Cmd+K',
-	[Shortcut.OPEN_SETTINGS]: 'Cmd+.',
+	[Shortcut.OPEN_SETTINGS]: '',
 	[Shortcut.SHOW_SHORTCUTS]: 'Cmd+/',
 	[Shortcut.TOGGLE_SIDEBAR]: 'Cmd+Shift+S',
 	[Shortcut.TOGGLE_CONTROLS]: '',
 	[Shortcut.CLOSE_MODAL]: 'Escape',
 	[Shortcut.FOCUS_INPUT]: 'Shift+Escape',
-	[Shortcut.CLEAR_INPUT_SELECTIONS]: 'Escape',
-	[Shortcut.GENERATE_MESSAGE_PAIR]: 'Cmd+Shift+Enter',
-	[Shortcut.REGENERATE_RESPONSE]: 'Cmd+R',
-	[Shortcut.ALLOW_TOOL_CALL]: 'Cmd+Alt+Enter',
-	[Shortcut.DENY_TOOL_CALL]: 'Cmd+Alt+Backspace',
+	[Shortcut.CLEAR_INPUT_SELECTIONS]: '',
+	[Shortcut.GENERATE_MESSAGE_PAIR]: '',
+	[Shortcut.REGENERATE_RESPONSE]: '',
+	[Shortcut.ALLOW_TOOL_CALL]: '',
+	[Shortcut.DENY_TOOL_CALL]: '',
 	[Shortcut.COPY_LAST_CODE_BLOCK]: 'Cmd+Shift+;',
 	[Shortcut.COPY_LAST_RESPONSE]: 'Cmd+Shift+C'
 };
@@ -196,7 +202,6 @@ export function eventToChord(event: KeyboardEvent): string {
 
 	let key = event.key;
 	if (['Meta', 'Control', 'Alt', 'Shift'].includes(key)) return '';
-	// Option produces characters such as ø and ∂ on Mac even in command shortcuts.
 	if (IS_MAC && event.altKey && /^Key[A-Z]$/.test(event.code) && !/^[a-z]$/i.test(key)) {
 		key = event.code.slice(3);
 	}
@@ -343,7 +348,6 @@ export const shortcuts: ShortcutRegistry = {
 		configurable: true
 	},
 
-	//Chat
 	[Shortcut.NEW_CHAT]: {
 		name: (t) => t('settings.personal.shortcuts.newChat.label'),
 		keys: ['mod', 'shift', 'O'],
@@ -386,8 +390,31 @@ export const shortcuts: ShortcutRegistry = {
 		category: 'Chat',
 		configurable: true
 	},
+	[Shortcut.ARCHIVE_CHAT]: {
+		name: (t) => t('Archive the open chat'),
+		keys: ['mod', 'shift', 'L'],
+		category: 'Chat',
+		configurable: true
+	},
+	[Shortcut.OPEN_ACTIVITY]: {
+		name: (t) => t('Open the Activity view'),
+		keys: ['mod', 'alt', 'U'],
+		category: 'Chat',
+		configurable: true
+	},
+	[Shortcut.GO_TO_START]: {
+		name: (t) => t('Go to the start of the chat'),
+		keys: ['mod', 'shift', 'ArrowUp'],
+		category: 'Chat',
+		configurable: true
+	},
+	[Shortcut.GO_TO_END]: {
+		name: (t) => t('Go to the end of the chat'),
+		keys: ['mod', 'shift', 'ArrowDown'],
+		category: 'Chat',
+		configurable: true
+	},
 
-	//Global
 	[Shortcut.SEARCH]: {
 		name: (t) => t('settings.personal.shortcuts.search.label'),
 		keys: ['mod', 'K'],
@@ -425,7 +452,6 @@ export const shortcuts: ShortcutRegistry = {
 		configurable: true
 	},
 
-	//Input
 	[Shortcut.FOCUS_INPUT]: {
 		name: (t) => t('settings.personal.shortcuts.focusInput.label'),
 		keys: ['shift', 'Escape'],
@@ -437,8 +463,6 @@ export const shortcuts: ShortcutRegistry = {
 		keys: ['Escape'],
 		category: 'Input',
 		configurable: true,
-		// Tooltips are translated dynamically; keep this key visible to the extractor.
-		// t('settings.personal.shortcuts.clearInputSelections.description');
 		tooltip: 'settings.personal.shortcuts.clearInputSelections.description'
 	},
 	[Shortcut.ACCEPT_AUTOCOMPLETE]: {
@@ -468,7 +492,6 @@ export const shortcuts: ShortcutRegistry = {
 		category: 'Input'
 	},
 
-	//Message
 	[Shortcut.GENERATE_MESSAGE_PAIR]: {
 		name: (t) => t('settings.personal.shortcuts.generateMessagePair.label'),
 		keys: ['mod', 'shift', 'Enter'],
@@ -521,7 +544,6 @@ export const shortcuts: ShortcutRegistry = {
 		configurable: true
 	},
 
-	//Voice
 	[Shortcut.TOGGLE_MUTE]: {
 		name: (t) => t('settings.personal.shortcuts.toggleMute.label'),
 		keys: ['M'],
