@@ -101,6 +101,15 @@ const routes: [string, RegExp, Answer][] = [
 		/^\/api\/v1\/chats\/$/,
 		(query) => list('/api/list?pinned=false&project=none', query.get('page'))
 	],
+	[
+		'GET',
+		/^\/api\/v1\/configs\/banners$/,
+		async () => {
+			const { readAt } = await local('/api/list');
+			const content = `These chats are the ChatGPT export of ${new Date(readAt).toLocaleString()}, read from files on this machine. This page does not connect to ChatGPT: later chats and messages do not show, and a message that you send here goes nowhere.`;
+			return [{ id: 'cos-export', type: 'info', content, dismissible: false, timestamp: 0 }];
+		}
+	],
 	['GET', /^\/api\/v1\/chats\/pinned$/, () => list('/api/list?pinned=true', null)],
 	[
 		'GET',
@@ -141,7 +150,7 @@ const routes: [string, RegExp, Answer][] = [
 	['GET', /^\/api\/v1\/chats\/[^/]+\/view$/, () => ({ state: null })],
 	[
 		'GET',
-		/^\/api\/v1\/(configs\/banners|folders\/active|folders\/shared|tools\/|functions\/|skills\/|chats\/all\/tags|chats\/[^/]+\/children)$/,
+		/^\/api\/v1\/(folders\/active|folders\/shared|tools\/|functions\/|skills\/|chats\/all\/tags|chats\/[^/]+\/children)$/,
 		() => []
 	],
 	[
