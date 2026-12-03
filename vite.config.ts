@@ -41,12 +41,14 @@ export default defineConfig({
 	],
 	define: {
 		APP_VERSION: JSON.stringify(process.env.npm_package_version),
+		PACKAGE_VERSION: JSON.stringify('3.2.1'),
 		APP_BUILD_HASH: JSON.stringify(buildInfo.hash),
 		APP_BUILD_CHANNEL: JSON.stringify(buildInfo.channel)
 	},
 	build: {
 		target: 'es2022',
-		sourcemap: true
+		sourcemap: false,
+		reportCompressedSize: false
 	},
 	optimizeDeps: {
 		esbuildOptions: { target: 'es2022' }

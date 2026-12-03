@@ -177,9 +177,7 @@
 			https://docs.openwebui.com/license. -->
 			<ProfilePreview user={{ id: authorId, name: authorName }}>
 				<ProfileImage
-					src={authorId
-						? `${WEBUI_API_BASE_URL}/users/${authorId}/profile/image`
-						: `${WEBUI_BASE_URL}/static/favicon.png`}
+					src="/user.png"
 					className={'size-7 user-message-profile-image'}
 				/>
 			</ProfilePreview>

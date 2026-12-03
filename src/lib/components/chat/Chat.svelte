@@ -11,6 +11,7 @@
 	} from '$lib/utils/contextUsage';
 	import { v4 as uuidv4 } from 'uuid';
 	import { toast } from 'svelte-sonner';
+	import { local } from '$lib/cos';
 
 	import { getContext, onDestroy, onMount, tick } from 'svelte';
 	import { fade } from 'svelte/transition';
@@ -4971,6 +4972,12 @@
 			}
 		}
 
+		try {
+			await local('/api/send', { conversationId: $chatId, parentId: history.currentId, text: userPrompt });
+		} catch (error) {
+			toast.error(error.message);
+			return { status: 'rejected' };
+		}
 		// Clear input and submit
 		messageInput?.setText('');
 		prompt = '';

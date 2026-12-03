@@ -1,22 +1,25 @@
 <script lang="ts" context="module">
-	import type { renderToString as katexRenderToString } from 'katex';
+	import { mathjax } from 'mathjax-full/js/mathjax.js';
+	import { TeX } from 'mathjax-full/js/input/tex.js';
+	import { SVG } from 'mathjax-full/js/output/svg.js';
+	import { liteAdaptor } from 'mathjax-full/js/adaptors/liteAdaptor.js';
+	import { RegisterHTMLHandler } from 'mathjax-full/js/handlers/html.js';
+	import { AllPackages } from 'mathjax-full/js/input/tex/AllPackages.js';
 
-	// Module-level singleton: load katex once, share across all KatexRenderer instances
-	let katexRenderer: Promise<typeof katexRenderToString> | null = null;
-	function getKatexRenderer(): Promise<typeof katexRenderToString> {
-		if (!katexRenderer) {
-			katexRenderer = Promise.all([
-				import('katex'),
-				import('katex/contrib/mhchem'),
-				import('katex/dist/katex.min.css')
-			]).then(([katex]) => katex.renderToString);
-		}
-		return katexRenderer;
-	}
+	const adaptor = liteAdaptor();
+	RegisterHTMLHandler(adaptor);
+	const svg = new SVG({ fontCache: 'none' });
+	const page = mathjax.document('', {
+		InputJax: new TeX({ packages: AllPackages }),
+		OutputJax: svg
+	});
+	const style = document.createElement('style');
+	style.textContent = `${adaptor.textContent(svg.styleSheet(page))} mjx-container > svg { display: inline; }`;
+	document.head.append(style);
 </script>
 
 <script lang="ts">
-	import { onMount, getContext } from 'svelte';
+	import { getContext } from 'svelte';
 	import { copyToClipboard } from '$lib/utils';
 	import { toast } from 'svelte-sonner';
 
@@ -25,39 +28,16 @@
 	export let content: string;
 	export let displayMode: boolean = false;
 
-	let renderToString: typeof katexRenderToString | null = null;
-
-	onMount(async () => {
-		renderToString = await getKatexRenderer();
-	});
-
-	// Cache rendered HTML — only re-compute when content, displayMode, or renderToString changes,
-	// not on every parent re-render during streaming
-	let renderedHTML: string = '';
-	$: if (renderToString) {
-		try {
-			renderedHTML = renderToString(content, { displayMode, throwOnError: false });
-		} catch {
-			// throwOnError only suppresses ParseError; RangeError on deep nesting escapes, so escape the fallback (never {@html} raw source)
-			renderedHTML = content
-				.replaceAll('&', '&amp;')
-				.replaceAll('<', '&lt;')
-				.replaceAll('>', '&gt;');
-		}
-	}
+	$: renderedHTML = adaptor.outerHTML(page.convert(content, { display: displayMode }));
 </script>
 
-{#if renderToString && renderedHTML}
-	<!-- svelte-ignore a11y-click-events-have-key-events -->
-	<!-- svelte-ignore a11y-no-static-element-interactions -->
-	<svelte:element
-		this={displayMode ? 'div' : 'span'}
-		class="cursor-pointer"
-		on:click={() => {
-			copyToClipboard(content);
-			toast.success($i18n.t('Copied to clipboard'));
-		}}
-	>
-		{@html renderedHTML}
-	</svelte:element>
-{/if}
+<svelte:element
+	this={displayMode ? 'div' : 'span'}
+	class="cursor-pointer"
+	on:click={() => {
+		copyToClipboard(content);
+		toast.success($i18n.t('Copied to clipboard'));
+	}}
+>
+	{@html renderedHTML}
+</svelte:element>

@@ -1,5 +1,5 @@
-// Render in the browser; server-side rendering is disabled.
+import '$lib/cos';
+
 export const ssr = false;
 
-// Accept URLs with or without a trailing slash.
 export const trailingSlash = 'ignore';
