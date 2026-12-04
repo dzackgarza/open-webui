@@ -246,14 +246,16 @@ export const readSends = async (chat: string | null) => {
 	const { items } = await local(chat ? `/api/sends?chat=${chat}` : '/api/sends');
 	sends.update((all) => {
 		const next = { ...all };
-		for (const item of items as Omit<Send, 'mine' | 'at' | 'started' | 'seen'>[]) {
+		for (const item of items as (Omit<Send, 'mine' | 'at' | 'started' | 'seen'> & {
+			at: string;
+		})[]) {
 			const known = next[item.operation];
 			if (known && known.seen > start) continue;
 			next[item.operation] = {
 				...item,
 				mine: known?.mine ?? false,
 				at: known?.at ?? Date.now(),
-				started: known?.started ?? Date.now(),
+				started: Date.parse(item.at),
 				seen: known?.seen ?? 0
 			};
 		}
