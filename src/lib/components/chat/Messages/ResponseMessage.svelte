@@ -45,10 +45,11 @@
 	import ProfileImage from './ProfileImage.svelte';
 	import Image from '$lib/components/common/Image.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
-	import { later } from '$lib/cos';
+	import { later, withRetry } from '$lib/cos';
 	import RateComment from './RateComment.svelte';
 	import WebSearchResults from './ResponseMessage/WebSearchResults.svelte';
 	import Sparkles from '$lib/components/layout/Sidebar/icons/Sparkles.svelte';
+	import ArrowPath from '$lib/components/icons/ArrowPath.svelte';
 
 	import DeleteConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 
@@ -83,6 +84,7 @@
 		content: string;
 		output?: OutputItem[];
 		cosUnknown?: { id: string; contentType: string; text: string }[];
+		cosSend?: string;
 		contextSummary?: string;
 		files?: { type: string; url: string }[];
 		timestamp: number;
@@ -1063,7 +1065,20 @@
 							? 'text-base-600 dark:text-base-500'
 							: 'text-base-600/80 dark:text-base-500/70'} mt-0.5 [&>*]:shrink-0"
 					>
-						{#if message.done || siblings.length > 1}
+						{#if message.cosSend}
+							{#if withRetry.includes(message.cosSend)}
+								<Tooltip content={`${$i18n.t('Retry')}: ${later}`} placement="bottom">
+									<button
+										type="button"
+										disabled
+										aria-label={`${$i18n.t('Retry')}: ${later}`}
+										class="visible inline-flex size-7 shrink-0 items-center justify-center p-1.5 rounded-lg opacity-40 cursor-not-allowed"
+									>
+										<ArrowPath className="size-4" strokeWidth="1.5" />
+									</button>
+								</Tooltip>
+							{/if}
+						{:else if message.done || siblings.length > 1}
 							{#if message.done && onInsertToNote && visibleResponseContent}
 								<Tooltip content={$i18n.t('Insert into note')} placement="bottom">
 									<button

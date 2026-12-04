@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
 	import { chatId } from '$lib/stores';
-	import { freshness, local, refusal } from '$lib/cos';
+	import { atRest, freshness, local, openSend, refusal } from '$lib/cos';
 
 	const hhmm = (time: string | null) =>
 		time ? new Date(time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
@@ -50,7 +50,7 @@
 		>
 			{note || line[record.state](hhmm(record.readAt))}
 		</span>
-		{#if record.serverRunning}
+		{#if record.serverRunning && !($openSend && !atRest.includes($openSend.state))}
 			<span
 				class="shrink-0 rounded-sm bg-base-100 px-1.5 text-base-600 dark:bg-base-800 dark:text-base-300"
 				title="The server flag says that a turn runs, and no send of this client runs in this chat. The flag is not proof."

@@ -11,7 +11,18 @@
 	} from '$lib/utils/contextUsage';
 	import { v4 as uuidv4 } from 'uuid';
 	import { toast } from 'svelte-sonner';
-	import { draftOf, keepDraft, local, storedDraft } from '$lib/cos';
+	import {
+		atRest,
+		draftOf,
+		keepDraft,
+		local,
+		openSend,
+		send as cosSend,
+		sends,
+		storedDraft,
+		withRetry,
+		type Send
+	} from '$lib/cos';
 
 	import { getContext, onDestroy, onMount, tick } from 'svelte';
 	import { fade } from 'svelte/transition';
@@ -1795,6 +1806,120 @@
 			void refreshChat();
 	};
 
+	let cosShown: { user: string; reply: string; parent: string | null } | null = null;
+	const cosCleared = new Set<string>();
+	const cosStatus: Record<string, string> = {
+		prepared: 'Pending',
+		dispatching: 'Pending',
+		accepted: 'Running',
+		streaming: 'Running',
+		uncertain: 'Connection interrupted. Waiting for the complete answer'
+	};
+	const cosError = (op: Send) =>
+		op.state === 'notSent'
+			? 'No response from ChatGPT. Check your connection.'
+			: op.state === 'refused'
+				? (op.reason ?? 'Unknown error')
+				: op.reason;
+	const showSend = (op: Send | null) => {
+		if (cosShown) {
+			const { user, reply, parent } = cosShown;
+			if (history.messages[user]?.cosSent) delete history.messages[user];
+			delete history.messages[reply];
+			if (parent && history.messages[parent])
+				history.messages[parent].childrenIds = history.messages[parent].childrenIds.filter(
+					(id: string) => id !== user
+				);
+			if (history.currentId === reply) history.currentId = parent;
+			cosShown = null;
+		}
+		if (op) {
+			const user = op.message ?? `cos-sent-${op.operation}`;
+			const reply = `cos-${op.operation}`;
+			history.messages[user] = {
+				id: user,
+				parentId: op.parent,
+				childrenIds: [reply],
+				role: 'user',
+				content: op.sent,
+				timestamp: Math.floor(op.at / 1000),
+				models: ['chatgpt'],
+				done: true,
+				cosSent: true
+			};
+			history.messages[reply] = {
+				id: reply,
+				parentId: user,
+				childrenIds: [],
+				role: 'assistant',
+				content: op.text,
+				model: 'chatgpt',
+				timestamp: Math.floor(op.at / 1000),
+				done: atRest.includes(op.state),
+				cosSend: op.state,
+				statusHistory: cosStatus[op.state]
+					? [{ description: cosStatus[op.state], done: false }]
+					: [],
+				...(withRetry.includes(op.state) ? { error: { content: cosError(op) } } : {})
+			};
+			const parent = op.parent ? history.messages[op.parent] : null;
+			if (parent && !parent.childrenIds.includes(user)) parent.childrenIds.push(user);
+			history.currentId = reply;
+			cosShown = { user, reply, parent: op.parent };
+		}
+		history = history;
+	};
+	$: showSend($openSend);
+	const cosNamed = (event: Event) => {
+		const { operation, chat: id } = (event as CustomEvent<{ operation: string; chat: string }>)
+			.detail;
+		if ($chatId || get(openSend)?.operation !== operation) return;
+		loadedChatIdProp = id;
+		chatId.set(id);
+		window.history.replaceState(window.history.state, '', `/c/${id}`);
+	};
+	const keepText = async (op: Send, always: boolean) => {
+		if ((op.chat ?? '') !== ($chatId || '')) return keepDraft(op.chat ?? 'new', op.sent);
+		await tick();
+		if (!always && prompt.trim()) return;
+		prompt = op.sent;
+		messageInput?.setText(op.sent);
+		void saveDraft(getChatInputDraft(), getDraftChatId(), false);
+	};
+	const restoreNotSent = (all: Record<string, Send>) => {
+		for (const id of cosCleared) {
+			const op = all[id];
+			if (!op || !atRest.includes(op.state)) continue;
+			cosCleared.delete(id);
+			if (op.state === 'notSent') void keepText(op, false);
+		}
+	};
+	$: restoreNotSent($sends);
+	const cosSubmit = async (text: string) => {
+		if (!text.trim()) return;
+		const open = $chatId || null;
+		let parent = open ? history.currentId : null;
+		while (parent && (history.messages[parent]?.cosSend || history.messages[parent]?.cosSent))
+			parent = history.messages[parent].parentId;
+		const draftChat = getDraftChatId();
+		try {
+			const op = await cosSend(open, parent, text.trim());
+			if (op.state === 'notSent') return keepText(op, true);
+			cosCleared.add(op.operation);
+			prompt = '';
+			messageInput?.setText('');
+			await clearDraft(draftChat);
+		} catch (error) {
+			toast.error(`${error}`);
+		}
+	};
+	const cosConfirmed = (event: Event) => {
+		const { chat: id } = (event as CustomEvent<{ chat: string | null }>).detail;
+		if (!id || id !== $chatId) return;
+		showSend(null);
+		void loadChat();
+	};
+
 	const syncChatRoom = (socket: typeof $socket, id: string, temporary: boolean) => {
 		const next = socket?.connected && id && !temporary && !isTemporaryChatId(id) ? id : '';
 		if (next === joinedChatId) return;
@@ -2293,6 +2418,8 @@
 		if (!embedded && appLayout) appLayout.initNewChat = initNewChat;
 		window.addEventListener('message', onMessageHandler);
 		window.addEventListener('cos-chat', reloadStored);
+		window.addEventListener('cos-confirmed', cosConfirmed);
+		window.addEventListener('cos-named', cosNamed);
 		$socket?.on('events', chatEventHandler);
 		$socket?.on('connect', handleSocketConnect);
 		$socket?.on('disconnect', clearTyping);
@@ -2396,6 +2523,8 @@
 
 				window.removeEventListener('message', onMessageHandler);
 				window.removeEventListener('cos-chat', reloadStored);
+				window.removeEventListener('cos-confirmed', cosConfirmed);
+				window.removeEventListener('cos-named', cosNamed);
 				$socket?.off('events', chatEventHandler);
 				$socket?.off('connect', handleSocketConnect);
 				$socket?.off('disconnect', clearTyping);
@@ -3564,6 +3693,7 @@
 					}
 					if (!$mobile) messageInput?.focus({ preventScroll: true });
 				}
+				showSend($openSend);
 				return true;
 			} else {
 				console.warn('[note-chat] chat response missing chat payload', {
@@ -6471,14 +6601,7 @@
 										on:chatVariables={() => {
 											showChatVariablesModal = true;
 										}}
-										on:submit={async (e) => {
-											clearDraft(getDraftChatId());
-											if (e.detail || files.length > 0) {
-												await tick();
-
-												submitHandler(withSelectedText(e.detail));
-											}
-										}}
+										on:submit={(e) => cosSubmit(e.detail)}
 									/>
 
 									<div
@@ -6607,13 +6730,7 @@
 										on:chatVariables={() => {
 											showChatVariablesModal = true;
 										}}
-										on:submit={async (e) => {
-											clearDraft(getDraftChatId());
-											if (e.detail || files.length > 0) {
-												await tick();
-												submitHandler(withSelectedText(e.detail));
-											}
-										}}
+										on:submit={(e) => cosSubmit(e.detail)}
 									/>
 								</div>
 							</div>
@@ -6684,13 +6801,7 @@
 											saveDraft(data, getDraftChatId());
 										}
 									}}
-									on:submit={async (e) => {
-										clearDraft(getDraftChatId());
-										if (e.detail || files.length > 0) {
-											await tick();
-											submitHandler(withSelectedText(e.detail));
-										}
-									}}
+									on:submit={(e) => cosSubmit(e.detail)}
 								/>
 							</div>
 						{/if}

@@ -1,4 +1,5 @@
-import { derived, readable, writable } from 'svelte/store';
+import { derived, get, readable, writable } from 'svelte/store';
+import { v4 as uuidv4 } from 'uuid';
 import { chatId as openChat } from '$lib/stores';
 
 type Summary = {
@@ -43,6 +44,19 @@ type Upstream = {
 	quotaReachedUntil: string | null;
 };
 type Answer = (query: URLSearchParams, id: string, body: string) => unknown;
+export type Send = {
+	operation: string;
+	message: string | null;
+	chat: string | null;
+	state: string;
+	reason: string | null;
+	text: string;
+	sent: string;
+	parent: string | null;
+	mine: boolean;
+	at: number;
+	seen: number;
+};
 
 const nonce = document.querySelector<HTMLMetaElement>('meta[name=cos-chat-nonce]')!.content;
 const request = window.fetch.bind(window);
@@ -59,8 +73,8 @@ export const local = async (path: string, body?: object) => {
 };
 
 export const later = 'Not yet available (T013)';
-export const notBuilt =
-	'Sending is not built: ChatGPT accepts a message only with challenge tokens that its page computes, and this client has no source for them (T012). The draft is kept.';
+export const atRest = ['notSent', 'refused', 'recoveryEnded', 'unknownAnswer', 'terminalConfirmed'];
+export const withRetry = ['notSent', 'refused', 'recoveryEnded', 'unknownAnswer'];
 
 export const link = writable<'connected' | 'lost'>('connected');
 export const upstream = writable<Upstream | null>(null);
@@ -125,12 +139,125 @@ export const mutationReason = derived(banner, ($banner) =>
 export const blocked = derived(banner, ($banner) =>
 	$banner && $banner.name !== 'Rate-limited' ? `${$banner.name}: ${$banner.text}` : null
 );
-export const sendReason = derived(blocked, ($blocked) =>
-	$blocked ? `Send is disabled. ${$blocked} The draft is kept.` : notBuilt
+
+export const sends = writable<Record<string, Send>>({});
+export const unread = writable<Set<string>>(new Set());
+let seen = 0;
+const learn = (item: Partial<Send> & { operation: string }, mine = false) =>
+	sends.update((all) => {
+		const known = all[item.operation];
+		return {
+			...all,
+			[item.operation]: {
+				...known,
+				...item,
+				mine: mine || known?.mine === true,
+				at: Date.now(),
+				seen: ++seen
+			} as Send
+		};
+	});
+export const readSends = async (chat: string | null) => {
+	const start = seen;
+	const { items } = await local(chat ? `/api/sends?chat=${chat}` : '/api/sends');
+	sends.update((all) => {
+		const next = { ...all };
+		for (const item of items as Omit<Send, 'mine' | 'at' | 'seen'>[]) {
+			const known = next[item.operation];
+			if (known && known.seen > start) continue;
+			next[item.operation] = {
+				...item,
+				mine: known?.mine ?? false,
+				at: known?.at ?? Date.now(),
+				seen: known?.seen ?? 0
+			};
+		}
+		return next;
+	});
+	return items as Send[];
+};
+export const send = async (chat: string | null, parent: string | null, text: string) => {
+	const operation = uuidv4();
+	learn(
+		{
+			operation,
+			message: null,
+			chat,
+			state: 'prepared',
+			reason: null,
+			text: '',
+			sent: text,
+			parent
+		},
+		true
+	);
+	const mark = seen;
+	try {
+		const receipt = await local('/api/send', {
+			operation,
+			conversationId: chat,
+			parentId: parent,
+			text
+		});
+		sends.update((all) => ({
+			...all,
+			[operation]: {
+				...all[operation],
+				message: receipt.message,
+				chat: all[operation].chat ?? receipt.chat,
+				...(all[operation].seen === mark ? { state: receipt.state, reason: receipt.reason } : {})
+			}
+		}));
+		return get(sends)[operation];
+	} catch (error) {
+		sends.update(({ [operation]: _, ...rest }) => rest);
+		throw error;
+	}
+};
+export const openSend = derived([openChat, sends], ([$open, $sends]) => {
+	const newest = Object.values($sends)
+		.filter((item) =>
+			$open
+				? item.chat === $open
+				: item.chat === null && (item.mine || !atRest.includes(item.state))
+		)
+		.at(-1);
+	return newest && newest.state !== 'terminalConfirmed' ? newest : null;
+});
+export const sendReason = derived([blocked, openSend], ([$blocked, $send]) =>
+	$blocked
+		? `Send is disabled. ${$blocked} The draft is kept.`
+		: $send && !atRest.includes($send.state)
+			? 'Send is disabled: the message before it is not yet answered. The draft is kept.'
+			: null
 );
+export const chatMarks = derived([sends, unread], ([$sends, $unread]) => {
+	const marks: Record<
+		string,
+		{ running: boolean; needsInput: boolean; unread: boolean; at: number }
+	> = {};
+	for (const item of Object.values($sends))
+		if (item.chat)
+			marks[item.chat] = {
+				running: ['accepted', 'streaming'].includes(item.state),
+				needsInput: withRetry.includes(item.state),
+				unread: false,
+				at: item.at
+			};
+	for (const id of $unread)
+		marks[id] = {
+			...(marks[id] ?? { running: false, needsInput: false, at: 0 }),
+			unread: true
+		};
+	return Object.fromEntries(
+		Object.entries(marks).filter(([, mark]) => mark.running || mark.needsInput || mark.unread)
+	);
+});
 
 let started = false;
 openChat.subscribe((id) => {
+	if (id)
+		unread.update((ids) => (ids.has(id) ? new Set([...ids].filter((other) => other !== id)) : ids));
 	if (started && id) localStorage.cosLastChat = id;
 	if (started && !id) localStorage.removeItem('cosLastChat');
 	started = true;
@@ -161,6 +288,7 @@ const events = new EventSource(`/api/events?key=${nonce}`);
 events.onopen = () => {
 	link.set('connected');
 	void readUpstream();
+	void readSends(null);
 };
 events.onerror = () => link.set('lost');
 events.onmessage = ({ data }) => {
@@ -172,6 +300,23 @@ events.onmessage = ({ data }) => {
 	if (event.kind === 'list' || event.kind === 'snapshot')
 		window.dispatchEvent(new Event('cos-list'));
 	if (event.kind === 'upstream') void readUpstream();
+	if (event.kind === 'operation') {
+		const { kind: _, ...fields } = event;
+		const known = get(sends)[event.operation];
+		if (event.chat && known && !known.chat)
+			window.dispatchEvent(new CustomEvent('cos-named', { detail: event }));
+		learn({ ...fields, chat: event.chat ?? known?.chat ?? null });
+		if (!known?.sent) void readSends(event.chat);
+		if (event.state === 'terminalConfirmed' && known?.state !== 'terminalConfirmed') {
+			if (
+				event.chat &&
+				event.chat !== get(openChat) &&
+				['streaming', 'uncertain'].includes(known?.state ?? '')
+			)
+				unread.update((ids) => new Set([...ids, event.chat]));
+			window.dispatchEvent(new CustomEvent('cos-confirmed', { detail: event }));
+		}
+	}
 	if (event.kind === 'upstream' || event.kind === 'sync')
 		window.dispatchEvent(new CustomEvent('cos-upstream', { detail: event }));
 };
@@ -500,7 +645,18 @@ const routes: [string, RegExp, Answer][] = [
 		/^\/api\/v1\/(folders\/active|folders\/shared|tools\/|functions\/|skills\/|chats\/all\/tags|chats\/[^/]+\/children)$/,
 		() => []
 	],
-	['GET', /^\/api\/v1\/chats\/([0-9a-f-]{36})$/, async (_query, id) => chat(await stored(id))]
+	[
+		'GET',
+		/^\/api\/v1\/chats\/([0-9a-f-]{36})$/,
+		async (_query, id) => {
+			const first = (await readSends(id)).find((item) => item.parent === null);
+			return chat(
+				first && first.state !== 'terminalConfirmed'
+					? { id, title: null, currentId: null, messages: [] }
+					: await stored(id)
+			);
+		}
+	]
 ];
 
 window.fetch = async (input, init) => {

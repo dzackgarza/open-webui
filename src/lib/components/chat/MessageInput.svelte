@@ -28,7 +28,7 @@
 
 	import { createPicker, getAuthToken } from '$lib/utils/google-drive-picker';
 	import { pickAndDownloadFiles } from '$lib/utils/onedrive-file-picker';
-	import { later, sendReason } from '$lib/cos';
+	import { later, openSend, sendReason } from '$lib/cos';
 
 	const dispatch = createEventDispatcher();
 	const submit = (text: string) => {
@@ -2972,15 +2972,17 @@
 										{onParamChange}
 									/>
 
-									{#if isActive && (history.messages[history.currentId]?.user_id ?? $_user?.id) === $_user?.id && prompt === '' && files.length === 0}
+									{#if $openSend && ['accepted', 'streaming'].includes($openSend.state)}
 										<div class=" flex items-center">
-											<Tooltip content={$i18n.t('Stop')}>
+											<Tooltip content={`${$i18n.t('Stop')}: ${later}`}>
 												<button
-													aria-label={$i18n.t('Stop')}
-													class="bg-base-0 hover:bg-base-100 text-base-800 dark:bg-base-700 dark:text-base-0 dark:hover:bg-base-800 transition rounded-full p-[0.3125rem]"
-													on:click={() => {
-														stopResponse();
-													}}
+													id={inputId === 'chat-input'
+														? 'stop-response-button'
+														: `${inputId}-stop-response-button`}
+													type="button"
+													disabled
+													aria-label={`${$i18n.t('Stop')}: ${later}`}
+													class="bg-base-0 text-base-800 dark:bg-base-700 dark:text-base-0 rounded-full p-[0.3125rem] opacity-40 cursor-not-allowed"
 												>
 													<svg
 														xmlns="http://www.w3.org/2000/svg"

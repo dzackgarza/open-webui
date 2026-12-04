@@ -1,32 +1,106 @@
 <script lang="ts">
 	import { getContext } from 'svelte';
-	import { activityOpen, banner, link } from '$lib/cos';
+	import { goto } from '$app/navigation';
+	import { activityOpen, banner, chatMarks, later, link, local, unread } from '$lib/cos';
 	import Modal from '$lib/components/common/Modal.svelte';
+	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import XMark from '$lib/components/icons/XMark.svelte';
+	import ArrowPath from '$lib/components/icons/ArrowPath.svelte';
 
 	const i18n = getContext('i18n');
+
+	let titles: Record<string, string> = {};
+	$: rows = Object.entries($chatMarks).sort(([, a], [, b]) => b.at - a.at);
+	$: if ($activityOpen)
+		for (const [id] of rows)
+			if (!(id in titles)) {
+				titles[id] = '';
+				void local(`/api/status?id=${id}`)
+					.then(({ title }) => (titles = { ...titles, [id]: title }))
+					.catch(() => (titles = { ...titles, [id]: $i18n.t('New Chat') }));
+			}
+	const shown = (mark: { running: boolean; needsInput: boolean; unread: boolean }) =>
+		[
+			mark.running ? 'Running' : null,
+			mark.needsInput ? 'Needs input' : null,
+			mark.unread ? 'Unread' : null
+		]
+			.filter((name): name is string => name !== null)
+			.map((name) => $i18n.t(name))
+			.join(', ');
+	const hhmm = (at: number) =>
+		at ? new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
 </script>
 
 <Modal bind:show={$activityOpen} size="sm" ariaLabel={$i18n.t('Activity')}>
 	<div class="flex flex-col gap-2 p-2 text-[0.8125rem]" id="cos-activity">
 		<div class="flex items-center justify-between">
 			<h2 class="font-medium text-base-900 dark:text-base-0">{$i18n.t('Activity')}</h2>
-			<button
-				type="button"
-				class="rounded-lg p-1 text-base-500 hover:bg-base-100 dark:hover:bg-base-800"
-				aria-label={$i18n.t('Close')}
-				on:click={() => activityOpen.set(false)}
-			>
-				<XMark className="size-4" />
-			</button>
+			<div class="flex items-center gap-1">
+				{#if $unread.size > 0}
+					<button
+						type="button"
+						class="rounded-lg px-1.5 py-0.5 text-base-600 hover:bg-base-100 dark:text-base-300 dark:hover:bg-base-800"
+						on:click={() => unread.set(new Set())}
+					>
+						{$i18n.t('Mark all as read')}
+					</button>
+				{/if}
+				<button
+					type="button"
+					class="rounded-lg p-1 text-base-500 hover:bg-base-100 dark:hover:bg-base-800"
+					aria-label={$i18n.t('Close')}
+					on:click={() => activityOpen.set(false)}
+				>
+					<XMark className="size-4" />
+				</button>
+			</div>
 		</div>
 		{#if $link === 'lost' && $banner}
 			<div class="text-xs text-yellow-700 dark:text-yellow-200" role="alert">
 				{$banner.name}: {$banner.text}
 			</div>
 		{/if}
-		<p class="text-base-500 dark:text-base-400">
-			{$i18n.t('No chat is running, waits for input or is unread.')}
-		</p>
+		{#if rows.length === 0}
+			<p class="text-base-500 dark:text-base-400">
+				{$i18n.t('No chat is running, waits for input or is unread.')}
+			</p>
+		{:else}
+			<ul class="flex flex-col">
+				{#each rows as [id, mark] (id)}
+					<li class="flex items-center gap-2 rounded-lg hover:bg-base-50 dark:hover:bg-base-850">
+						<a
+							class="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5"
+							href="/c/{id}"
+							id="cos-activity-{id}"
+							on:click|preventDefault={() => {
+								activityOpen.set(false);
+								void goto(`/c/${id}`);
+							}}
+						>
+							<span class="min-w-0 flex-1 truncate text-base-800 dark:text-base-100"
+								>{titles[id] ?? ''}</span
+							>
+							<span class="shrink-0 text-base-500 dark:text-base-400">{shown(mark)}</span>
+							<span class="shrink-0 tabular-nums text-xs text-base-400 dark:text-base-500"
+								>{hhmm(mark.at)}</span
+							>
+						</a>
+						{#if mark.needsInput}
+							<Tooltip content={`${$i18n.t('Retry')}: ${later}`} placement="bottom">
+								<button
+									type="button"
+									disabled
+									aria-label={`${$i18n.t('Retry')}: ${later}`}
+									class="inline-flex size-7 shrink-0 items-center justify-center rounded-lg p-1.5 opacity-40 cursor-not-allowed"
+								>
+									<ArrowPath className="size-4" strokeWidth="1.5" />
+								</button>
+							</Tooltip>
+						{/if}
+					</li>
+				{/each}
+			</ul>
+		{/if}
 	</div>
 </Modal>

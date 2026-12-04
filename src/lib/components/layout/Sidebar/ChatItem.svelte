@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { mutationReason } from '$lib/cos';
+	import { chatMarks, mutationReason } from '$lib/cos';
 	import { toast } from 'svelte-sonner';
 	import dayjs, { getDayjsLocale } from '$lib/dayjs';
 	import relativeTime from 'dayjs/plugin/relativeTime';
@@ -102,6 +102,7 @@
 	}
 
 	$: effectiveReadAt = Math.max(lastReadAt ?? 0, viewedAt ?? 0) || null;
+	$: mark = $chatMarks[id] ?? null;
 
 	$: unread =
 		id !== $chatId &&
@@ -314,7 +315,7 @@
 </script>
 
 {#snippet chatItemContent()}
-	{#if pendingApproval || active || unread}
+	{#if pendingApproval || active || unread || mark}
 		<div class="shrink-0 self-center pr-2">
 			<div class="size-3 flex items-center justify-center">
 				{#if pendingApproval}
@@ -324,10 +325,24 @@
 						aria-label={$i18n.t('Waiting for approval')}
 						title={$i18n.t('Waiting for approval')}
 					></div>
-				{:else if active}
-					<Spinner className="size-3" />
+				{:else if mark?.needsInput}
+					<div
+						class="size-1.5 bg-yellow-500 rounded-full"
+						role="status"
+						aria-label={$i18n.t('Needs input')}
+						title={$i18n.t('Needs input')}
+					></div>
+				{:else if active || mark?.running}
+					<div role="status" aria-label={$i18n.t('Running')} title={$i18n.t('Running')}>
+						<Spinner className="size-3" />
+					</div>
 				{:else}
-					<div class="size-1.5 bg-sky-500 rounded-full"></div>
+					<div
+						class="size-1.5 bg-sky-500 rounded-full"
+						role="status"
+						aria-label={$i18n.t('Unread')}
+						title={$i18n.t('Unread')}
+					></div>
 				{/if}
 			</div>
 		</div>

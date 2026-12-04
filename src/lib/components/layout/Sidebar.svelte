@@ -139,7 +139,7 @@
 	import CosActivity from './CosActivity.svelte';
 	import SparklesIcon from './Sidebar/icons/Sparkles.svelte';
 	import PlusIcon from './Sidebar/icons/Plus.svelte';
-	import { activityOpen, local } from '$lib/cos';
+	import { activityOpen, chatMarks, local } from '$lib/cos';
 
 	const DEFAULT_PINNED_ITEMS = ['notes', 'workspace'];
 
@@ -1455,6 +1455,13 @@
 								<div class="flex flex-1 self-center translate-y-[0.5px]">
 									<div class=" self-center text-[0.8125rem] leading-5">{$i18n.t('Activity')}</div>
 								</div>
+								{#if Object.keys($chatMarks).length > 0}
+									<span
+										id="sidebar-activity-count"
+										class="self-center text-xs tabular-nums text-base-500 dark:text-base-400"
+										>{Object.keys($chatMarks).length}</span
+									>
+								{/if}
 							</button>
 						</div>
 					</div>
