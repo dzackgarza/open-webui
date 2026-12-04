@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
 	import { chatId } from '$lib/stores';
-	import { atRest, freshness, listFreshness, local, openSend, refusal } from '$lib/cos';
+	import { atRest, freshness, local, openSend, refusal, syncStatus } from '$lib/cos';
 
 	const hhmm = (time: string | null) =>
 		time ? new Date(time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
 	const line: Record<string, (time: string) => string> = {
 		partial: () => 'Partly loaded',
-		verified: (time) => `Synchronized ${time}`,
+		verified: (time) => `Synced ${time}`,
 		stale: (time) => `Changed on the server; this copy is from ${time}`,
 		inaccessible: (time) => `The server refused this chat at ${time}`,
 		confirmedRemoved: (time) => `Removed on the server at ${time}`
@@ -50,8 +50,8 @@
 		>
 			{note ||
 				line[record.state](hhmm(record.readAt)) +
-					(record.state === 'verified' && $listFreshness?.stale
-						? '; list check behind, may be out of date'
+					(record.state === 'verified' && $syncStatus?.warning
+						? '; sync behind, may be out of date'
 						: '')}
 		</span>
 		{#if record.serverRunning && !($openSend && !atRest.includes($openSend.state))}

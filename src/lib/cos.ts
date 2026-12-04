@@ -44,8 +44,8 @@ type Upstream = {
 	historyLimitedUntil: string | null;
 	sendBlockedUntil: string | null;
 	quotaReachedUntil: string | null;
-	listCheck: { okAt: string | null; failedAt: string | null; error: string | null };
-	listCheckEvery: number;
+	sync: { okAt: string | null; failedAt: string | null; error: string | null };
+	syncEvery: number;
 };
 type Answer = (query: URLSearchParams, id: string, body: string) => unknown;
 export type Send = {
@@ -100,7 +100,7 @@ export const upload = (file: File, progress: (fraction: number) => void) =>
 		xhr.send(file);
 	});
 
-export const later = 'Not yet available (T013)';
+export const later = 'Not available yet';
 export const atRest = ['notSent', 'refused', 'recoveryEnded', 'unknownAnswer', 'terminalConfirmed'];
 export const withRetry = ['notSent', 'refused', 'recoveryEnded', 'unknownAnswer'];
 
@@ -166,28 +166,29 @@ const ago = (time: string, now: number) => {
 	if (minutes < 1440) return `${Math.floor(minutes / 60)} h ago`;
 	return new Date(time).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
 };
-export const listFreshness = derived([upstream, clock], ([$upstream, now]) => {
+export const syncStatus = derived([upstream, clock], ([$upstream, now]) => {
 	if (!$upstream) return null;
-	const { okAt, failedAt, error } = $upstream.listCheck;
+	const { okAt, failedAt, error } = $upstream.sync;
 	const title = [
-		okAt ? `Last list check that succeeded: ${new Date(okAt).toLocaleString()}` : null,
-		failedAt ? `Last list check that failed: ${new Date(failedAt).toLocaleString()}: ${error}` : null,
-		`The service checks the list every ${Math.round($upstream.listCheckEvery / 60000)} min.`
+		okAt ? `Last complete sync: ${new Date(okAt).toLocaleString()}` : 'No sync has completed.',
+		failedAt ? `Last sync that did not complete: ${new Date(failedAt).toLocaleString()}: ${error}` : null,
+		`The service syncs the chat list and the open chats every ${Math.round($upstream.syncEvery / 60000)} min.`
 	]
 		.filter((line) => line !== null)
 		.join('\n');
-	if (failedAt)
-		return {
-			stale: true,
-			text: okAt
-				? `List check failed ${ago(failedAt, now)}; last good check ${ago(okAt, now)}`
-				: `List check failed ${ago(failedAt, now)}; the list was never checked`,
-			title
-		};
-	if (!okAt) return { stale: false, text: 'List not yet checked with ChatGPT', title };
-	if (now - Date.parse(okAt) > 2 * $upstream.listCheckEvery)
-		return { stale: true, text: `List last checked ${ago(okAt, now)}; it may be out of date`, title };
-	return { stale: false, text: `List checked ${ago(okAt, now)}`, title };
+	const behind = okAt !== null && now - Date.parse(okAt) > 2 * $upstream.syncEvery;
+	const warning = failedAt !== null || behind;
+	const text =
+		failedAt && okAt
+			? `Sync failed ${ago(failedAt, now)}; last complete sync ${ago(okAt, now)}`
+			: failedAt
+				? `Sync failed ${ago(failedAt, now)}; no sync has completed`
+				: !okAt
+					? 'Not yet synced'
+					: behind
+						? `Last synced ${ago(okAt, now)}; may be out of date`
+						: `Synced ${ago(okAt, now)}`;
+	return { warning, text, title };
 });
 export const mutationReason = derived(banner, ($banner) =>
 	$banner && $banner.name !== 'Sending blocked' && $banner.name !== 'Quota reached'

@@ -137,7 +137,7 @@
 	import ChatBubbleDottedIcon from '../icons/ChatBubbleDotted.svelte';
 	import BellIcon from '../icons/Bell.svelte';
 	import CosActivity from './CosActivity.svelte';
-	import CosListCheck from './CosListCheck.svelte';
+	import CosSyncStatus from './CosSyncStatus.svelte';
 	import SparklesIcon from './Sidebar/icons/Sparkles.svelte';
 	import PlusIcon from './Sidebar/icons/Plus.svelte';
 	import { activityOpen, chatMarks, local } from '$lib/cos';
@@ -1953,7 +1953,7 @@
 							<div class="flex items-center gap-0.5">
 								{#if $visibleControls['chat.archive']}
 									<Tooltip
-										content={`${$i18n.t('Archive')}: ${$i18n.t('Not yet available (T013)')}`}
+										content={`${$i18n.t('Archive')}: ${$i18n.t('Not available yet')}`}
 									>
 										<button
 											type="button"
@@ -1966,7 +1966,7 @@
 									</Tooltip>
 								{/if}
 								{#if canDeleteChats}
-									<Tooltip content={`${$i18n.t('Delete')}: ${$i18n.t('Not yet available (T013)')}`}>
+									<Tooltip content={`${$i18n.t('Delete')}: ${$i18n.t('Not available yet')}`}>
 										<button
 											type="button"
 											aria-label={$i18n.t('Delete selected chats')}
@@ -1994,7 +1994,7 @@
 					<div
 						class=" sidebar-bg-gradient-to-t bg-linear-to-t from-base-50 dark:from-base-950 to-transparent from-50% pointer-events-none absolute inset-0 -z-10 -mt-6"
 					></div>
-					<CosListCheck />
+					<CosSyncStatus />
 					<div class="flex flex-col">
 						{#if $user !== undefined && $user !== null}
 							<UserMenu className="w-[calc(var(--sidebar-width)-1rem)]">
