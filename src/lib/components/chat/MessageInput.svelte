@@ -28,7 +28,7 @@
 
 	import { createPicker, getAuthToken } from '$lib/utils/google-drive-picker';
 	import { pickAndDownloadFiles } from '$lib/utils/onedrive-file-picker';
-	import { later, openSend, sendReason } from '$lib/cos';
+	import { later, openSend, sendReason, stop } from '$lib/cos';
 
 	const dispatch = createEventDispatcher();
 	const submit = (text: string) => {
@@ -167,6 +167,10 @@
 
 	export let createMessagePair: Function;
 	export let stopResponse: Function;
+	const cosStop = async () => {
+		const reason = await stop().catch((error: Error) => error.message);
+		if (reason) toast.error(reason);
+	};
 	export let compactHandler: Function = () => {};
 	export let statusHandler: Function = () => {};
 	export let forkHandler: Function = () => {};
@@ -2414,7 +2418,7 @@
 															document.getElementById('suggestions-container');
 
 														if (e.key === 'Escape') {
-															stopResponse();
+															void cosStop();
 														}
 
 														if (prompt === '' && e.key == 'ArrowUp') {
@@ -2974,15 +2978,15 @@
 
 									{#if $openSend && ['accepted', 'streaming'].includes($openSend.state)}
 										<div class=" flex items-center">
-											<Tooltip content={`${$i18n.t('Stop')}: ${later}`}>
+											<Tooltip content={$i18n.t('Stop')}>
 												<button
 													id={inputId === 'chat-input'
 														? 'stop-response-button'
 														: `${inputId}-stop-response-button`}
 													type="button"
-													disabled
-													aria-label={`${$i18n.t('Stop')}: ${later}`}
-													class="bg-base-0 text-base-800 dark:bg-base-700 dark:text-base-0 rounded-full p-[0.3125rem] opacity-40 cursor-not-allowed"
+													on:click={cosStop}
+													aria-label={$i18n.t('Stop')}
+													class="bg-base-0 hover:bg-base-100 text-base-800 dark:bg-base-700 dark:text-base-0 dark:hover:bg-base-800 transition rounded-full p-[0.3125rem]"
 												>
 													<svg
 														xmlns="http://www.w3.org/2000/svg"

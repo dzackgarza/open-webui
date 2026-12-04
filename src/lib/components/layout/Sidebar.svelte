@@ -1819,6 +1819,7 @@
 												<div role="listitem">
 													<ChatItem
 														className=""
+														pinned
 														id={chat.id}
 														title={chat.title}
 														createdAt={chat.created_at}

@@ -24,7 +24,7 @@
 	import ProfileImage from './ProfileImage.svelte';
 	import ProfilePreview from '$lib/components/channel/Messages/Message/ProfilePreview.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
-	import { later } from '$lib/cos';
+	import { firstMessage, send, sendReason } from '$lib/cos';
 	import CosVersions from './CosVersions.svelte';
 	import ClockRotateRight from '$lib/components/icons/ClockRotateRight.svelte';
 	import FileItem from '$lib/components/common/FileItem.svelte';
@@ -125,14 +125,19 @@
 		}
 	};
 
-	const editMessageConfirmHandler = async (submit = true) => {
-		if (!editedContent && (editedFiles ?? []).length === 0) {
+	$: editReason = message.parentId === null ? firstMessage : $sendReason;
+
+	const editMessageConfirmHandler = async () => {
+		if (!editedContent.trim()) {
 			toast.error($i18n.t('Please enter a message or attach a file.'));
 			return;
 		}
-
-		editMessage(message.id, { content: editedContent, files: editedFiles }, submit);
-
+		try {
+			await send(chatId, message.parentId, editedContent.trim());
+		} catch (error) {
+			toast.error(`${error}`);
+			return;
+		}
 		edit = false;
 		editedContent = '';
 		editedFiles = [];
@@ -144,7 +149,7 @@
 		editedFiles = [];
 
 		await tick();
-		editButtonElement?.focus();
+		document.getElementById('chat-input')?.focus();
 	};
 
 	const deleteMessageHandler = async () => {
@@ -336,19 +341,7 @@
 					</div>
 
 					<div class=" mt-2 -mx-1 flex justify-between text-sm font-normal">
-						<div>
-							{#if isOwn && !readOnly}
-								<button
-									id="save-edit-message-button"
-									class="flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-base-100 px-2.5 text-xs font-normal text-base-800 transition hover:bg-base-100/70 disabled:opacity-60 dark:bg-base-850 dark:text-base-0 dark:hover:bg-base-850/60"
-									on:click={() => {
-										editMessageConfirmHandler(false);
-									}}
-								>
-									{$i18n.t('Save')}
-								</button>
-							{/if}
-						</div>
+						<div></div>
 
 						<div class="flex space-x-1.5">
 							<button
@@ -485,14 +478,25 @@
 						/>
 					{/if}
 					{#if !compactPreview}
-						<Tooltip content={`${$i18n.t('Edit message')}: ${later}`} placement="bottom">
+						<Tooltip
+							content={editReason
+								? `${$i18n.t('Edit message')}: ${editReason}`
+								: $i18n.t('Edit message')}
+							placement="bottom"
+						>
 							<button
 								type="button"
-								disabled
+								disabled={!!editReason}
+								bind:this={editButtonElement}
+								on:click={editMessageHandler}
 								class="{($settings?.highContrastMode ?? false)
 									? ''
-									: 'hover-reveal'} inline-flex size-7 shrink-0 items-center justify-center p-1.5 rounded-lg opacity-40 cursor-not-allowed edit-user-message-button"
-								aria-label={`${$i18n.t('Edit message')}: ${later}`}
+									: 'hover-reveal'} inline-flex size-7 shrink-0 items-center justify-center p-1.5 rounded-lg {editReason
+									? 'opacity-40 cursor-not-allowed'
+									: 'hover:bg-base-1000/5 dark:hover:bg-base-0/5 dark:hover:text-base-400 hover:text-base-600 transition'} edit-user-message-button"
+								aria-label={editReason
+									? `${$i18n.t('Edit message')}: ${editReason}`
+									: $i18n.t('Edit message')}
 							>
 								<EditPencilIcon />
 							</button>

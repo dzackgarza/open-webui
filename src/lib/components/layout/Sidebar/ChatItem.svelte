@@ -9,7 +9,12 @@
 	import { onMount, getContext, createEventDispatcher, tick } from 'svelte';
 	import { readable, type Readable } from 'svelte/store';
 	import CheckIcon from '$lib/components/icons/Check.svelte';
-	import { archiveChatById, updateChatById } from '$lib/apis/chats';
+	import {
+		archiveChatById,
+		deleteChatById,
+		toggleChatPinnedStatusById,
+		updateChatById
+	} from '$lib/apis/chats';
 	import {
 		activeChatTabId,
 		openEmbeddedChatIds,
@@ -25,6 +30,10 @@
 	import { getCachedChat, pendingChatRequest, requestChat } from '$lib/stores/chatCache';
 
 	import ChatMenu from './ChatMenu.svelte';
+	import DeleteConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+	import PinSlashIcon from './icons/PinSlash.svelte';
+	import Tooltip from '$lib/components/common/Tooltip.svelte';
+	import { later } from '$lib/cos';
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import ChatParticipants from '$lib/components/common/ChatParticipants.svelte';
 	import MoreHorizontalIcon from './icons/MoreHorizontal.svelte';
@@ -64,6 +73,7 @@
 	export let readonly = false;
 	export let canRename = false;
 	export let inProject = false;
+	export let pinned = false;
 
 	export let ownerName: string | null = null;
 	export let ownerUserId: string | null = null;
@@ -221,6 +231,36 @@
 			: document.getElementById(`sidebar-chat-menu-${id}`);
 		if (!target && folderId) target = document.getElementById(`folder-${folderId}-expand-button`);
 		(target ?? document.getElementById(fallback))?.focus();
+	};
+
+	let showDeleteConfirm = false;
+	let deleting = false;
+
+	const deleteChatHandler = async (id: string) => {
+		if (deleting) return;
+		deleting = true;
+		const deleted = await deleteChatById(localStorage.token, id).catch((error) => {
+			toast.error(`${error}`);
+			return null;
+		});
+		if (deleted) {
+			updateFolderChatLists({ id }, undefined, true);
+			if ($chatId === id) {
+				await goto('/');
+				chatId.set('');
+			}
+			await refreshAfterChange(null, true);
+			toast.success($i18n.t('Chat deleted.'));
+		}
+		deleting = false;
+	};
+
+	const unpinHandler = async () => {
+		const chat = await toggleChatPinnedStatusById(localStorage.token, id).catch((error) => {
+			toast.error(`${error}`);
+			return null;
+		});
+		if (chat) await refreshAfterChange();
 	};
 
 	let archiving = false;
@@ -491,6 +531,19 @@
 		>
 			{#if !confirmEdit}
 				<div class="flex self-center z-10 items-end">
+					{#if pinned && !$mutationReason}
+						<Tooltip content={$i18n.t('Unpin chat')}>
+							<button
+								type="button"
+								id="sidebar-chat-unpin-{id}"
+								aria-label={$i18n.t('Unpin chat')}
+								class="flex size-5 items-center justify-center self-center dark:hover:text-base-0 transition m-0"
+								on:click={unpinHandler}
+							>
+								<PinSlashIcon className="size-3.5" strokeWidth="1.5" />
+							</button>
+						</Tooltip>
+					{/if}
 					<ChatMenu
 						{archived}
 						{inProject}
@@ -499,6 +552,10 @@
 							archiveChatHandler(id);
 						}}
 						{renameHandler}
+						deleteHandler={() => {
+							showDeleteConfirm = true;
+						}}
+						onPinChange={() => refreshAfterChange()}
 						onOpen={() => {
 							menuOpen = true;
 							dispatch('select');
@@ -526,3 +583,24 @@
 		</div>
 	{/if}
 </div>
+
+<DeleteConfirmDialog
+	bind:show={showDeleteConfirm}
+	title={$i18n.t('Delete chat?')}
+	confirmLabel={$i18n.t('Delete')}
+	on:confirm={() => {
+		deleteChatHandler(id);
+	}}
+>
+	<div id="cos-delete-dialog-{id}" class="text-sm text-base-500 flex-1">
+		<p class="line-clamp-3">
+			{$i18n.t('This will delete')} <span class="font-normal">{title}</span>. {$i18n.t(
+				'Deletion is permanent.'
+			)}
+		</p>
+		<label class="mt-2 flex items-center gap-2" title={`${$i18n.t('Keep files')}: ${later}`}>
+			<input type="checkbox" checked disabled />
+			{$i18n.t('Delete files')}
+		</label>
+	</div>
+</DeleteConfirmDialog>

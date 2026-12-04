@@ -11,10 +11,16 @@
 	import { toast } from 'svelte-sonner';
 	import { updateFolderChatLists } from '$lib/stores/folderStates';
 
-	import { archiveChatById, getArchivedChatCount, getArchivedChatList } from '$lib/apis/chats';
+	import {
+		archiveChatById,
+		deleteChatById,
+		getArchivedChatCount,
+		getArchivedChatList
+	} from '$lib/apis/chats';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 	import { later, mutationReason } from '$lib/cos';
 	import Unavailable from '$lib/components/layout/Sidebar/Unavailable.svelte';
-	import { showSettings, user, visibleControls } from '$lib/stores';
+	import { chatId, showSettings, user, visibleControls } from '$lib/stores';
 	import { refreshChatList } from '$lib/stores/chatList';
 	import { formatNumber } from '$lib/utils';
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
@@ -125,12 +131,51 @@
 		await refreshChatList(localStorage.token, { refreshPinned: true });
 	};
 
+	let deleting: { id: string; title: string } | null = null;
+	let showDeleteConfirm = false;
+	const deleteHandler = async (id: string) => {
+		const deleted = await deleteChatById(localStorage.token, id).catch((error) => {
+			toast.error(`${error}`);
+			return null;
+		});
+		if (!deleted) return;
+		chatList = chatList?.filter((chat) => chat.id !== id) ?? null;
+		if (chatCount !== null) chatCount -= 1;
+		if ($chatId === id) {
+			await goto('/');
+			chatId.set('');
+		}
+		await refreshChatList(localStorage.token);
+	};
+
 	onMount(loadChats);
 	onDestroy(() => {
 		searchController?.abort();
 		if (searchDebounceTimeout) clearTimeout(searchDebounceTimeout);
 	});
 </script>
+
+<ConfirmDialog
+	bind:show={showDeleteConfirm}
+	title={$i18n.t('Delete chat?')}
+	confirmLabel={$i18n.t('Delete')}
+	on:confirm={() => {
+		const id = deleting?.id;
+		if (id) withListFocus(chatListElement, id, deleteHandler, searchInput);
+	}}
+>
+	<div class="text-sm text-base-500 flex-1">
+		<p class="line-clamp-3">
+			{$i18n.t('This will delete')} <span class="font-normal">{deleting?.title}</span>. {$i18n.t(
+				'Deletion is permanent.'
+			)}
+		</p>
+		<label class="mt-2 flex items-center gap-2" title={`${$i18n.t('Keep files')}: ${later}`}>
+			<input type="checkbox" checked disabled />
+			{$i18n.t('Delete files')}
+		</label>
+	</div>
+</ConfirmDialog>
 
 <div
 	bind:this={chatListElement}
@@ -336,9 +381,17 @@
 									</Tooltip>
 								{/if}
 								{#if $user?.role === 'admin' || ($user?.permissions?.chat?.delete ?? true)}
-									<Tooltip content={`${$i18n.t('Delete Chat')}: ${later}`}>
+									<Tooltip
+										content={$mutationReason
+											? `${$i18n.t('Delete Chat')}: ${$mutationReason}`
+											: $i18n.t('Delete Chat')}
+									>
 										<button
-											disabled
+											disabled={!!$mutationReason}
+											on:click={() => {
+												deleting = { id: chat.id, title: chat.title };
+												showDeleteConfirm = true;
+											}}
 											class="rounded-lg p-1 text-base-400 transition-colors hover:text-base-700 dark:text-base-600 dark:hover:text-base-300"
 											type="button"
 											data-focus-row={$visibleControls['chat.archive'] ? undefined : chat.id}

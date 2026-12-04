@@ -15,6 +15,7 @@
 		atRest,
 		draftOf,
 		keepDraft,
+		later,
 		local,
 		openSend,
 		send as cosSend,
@@ -1806,7 +1807,12 @@
 			void refreshChat();
 	};
 
-	let cosShown: { user: string; reply: string; parent: string | null } | null = null;
+	let cosShown: {
+		user: string | null;
+		reply: string;
+		parent: string | null;
+		previous: string | null;
+	} | null = null;
 	const cosCleared = new Set<string>();
 	const cosStatus: Record<string, string> = {
 		prepared: 'Pending',
@@ -1823,33 +1829,34 @@
 				: op.reason;
 	const showSend = (op: Send | null) => {
 		if (cosShown) {
-			const { user, reply, parent } = cosShown;
-			if (history.messages[user]?.cosSent) delete history.messages[user];
+			const { user, reply, parent, previous } = cosShown;
+			if (user && history.messages[user]?.cosSent) delete history.messages[user];
 			delete history.messages[reply];
 			if (parent && history.messages[parent])
 				history.messages[parent].childrenIds = history.messages[parent].childrenIds.filter(
-					(id: string) => id !== user
+					(id: string) => id !== (user ?? reply)
 				);
-			if (history.currentId === reply) history.currentId = parent;
+			if (history.currentId === reply) history.currentId = previous;
 			cosShown = null;
 		}
 		if (op) {
-			const user = op.message ?? `cos-sent-${op.operation}`;
+			const user = op.kind === 'regenerate' ? null : (op.message ?? `cos-sent-${op.operation}`);
 			const reply = `cos-${op.operation}`;
-			history.messages[user] = {
-				id: user,
-				parentId: op.parent,
-				childrenIds: [reply],
-				role: 'user',
-				content: op.sent,
-				timestamp: Math.floor(op.at / 1000),
-				models: ['chatgpt'],
-				done: true,
-				cosSent: true
-			};
+			if (user)
+				history.messages[user] = {
+					id: user,
+					parentId: op.parent,
+					childrenIds: [reply],
+					role: 'user',
+					content: op.sent,
+					timestamp: Math.floor(op.at / 1000),
+					models: ['chatgpt'],
+					done: true,
+					cosSent: true
+				};
 			history.messages[reply] = {
 				id: reply,
-				parentId: user,
+				parentId: user ?? op.parent,
 				childrenIds: [],
 				role: 'assistant',
 				content: op.text,
@@ -1863,9 +1870,10 @@
 				...(withRetry.includes(op.state) ? { error: { content: cosError(op) } } : {})
 			};
 			const parent = op.parent ? history.messages[op.parent] : null;
-			if (parent && !parent.childrenIds.includes(user)) parent.childrenIds.push(user);
+			if (parent && !parent.childrenIds.includes(user ?? reply))
+				parent.childrenIds.push(user ?? reply);
+			cosShown = { user, reply, parent: op.parent, previous: history.currentId };
 			history.currentId = reply;
-			cosShown = { user, reply, parent: op.parent };
 		}
 		history = history;
 	};
@@ -6229,8 +6237,16 @@
 		confirmDeleteChat();
 	}}
 >
-	<div class=" text-sm text-base-500 flex-1 line-clamp-3">
-		{$i18n.t('This will delete')} <span class="  font-normal">{$chatTitle}</span>.
+	<div id="cos-delete-dialog-open" class="text-sm text-base-500 flex-1">
+		<p class="line-clamp-3">
+			{$i18n.t('This will delete')} <span class="font-normal">{$chatTitle}</span>. {$i18n.t(
+				'Deletion is permanent.'
+			)}
+		</p>
+		<label class="mt-2 flex items-center gap-2" title={`${$i18n.t('Keep files')}: ${later}`}>
+			<input type="checkbox" checked disabled />
+			{$i18n.t('Delete files')}
+		</label>
 	</div>
 </DeleteConfirmDialog>
 

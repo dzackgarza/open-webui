@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { toast } from 'svelte-sonner';
-	import { activityOpen, later, local, mutationReason } from '$lib/cos';
+	import { activityOpen, local, mutationReason, unchanged } from '$lib/cos';
 	import { onMount, tick, getContext, setContext } from 'svelte';
 	import type { AppLayoutContext } from '$lib/types';
 
@@ -337,7 +337,7 @@
 					const result = await local('/api/operation', { kind: 'archive', id }).catch(
 						(error: Error) => ({ state: 'refused', reason: error.message })
 					);
-					if (result.state === 'refused') toast.error(`${result.reason}. The chat did not change.`);
+					if (result.state === 'refused') toast.error(unchanged(result.reason));
 					else {
 						toast.success($i18n.t('The chat is archived.'));
 						await goto('/');
@@ -352,7 +352,8 @@
 				} else if (shortcut === Shortcut.DELETE_CHAT) {
 					console.log('Shortcut triggered: DELETE_CHAT');
 					event.preventDefault();
-					toast.info(`${$i18n.t('Delete')}: ${later}`);
+					if ($mutationReason) toast.info(`${$i18n.t('Delete')}: ${$mutationReason}`);
+					else chatElements('#delete-chat-button')[0]?.click();
 				} else if (shortcut === Shortcut.OPEN_SETTINGS) {
 					console.log('Shortcut triggered: OPEN_SETTINGS');
 					event.preventDefault();

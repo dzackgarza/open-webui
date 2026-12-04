@@ -46,6 +46,7 @@ type Upstream = {
 type Answer = (query: URLSearchParams, id: string, body: string) => unknown;
 export type Send = {
 	operation: string;
+	kind: 'next' | 'regenerate';
 	message: string | null;
 	chat: string | null;
 	state: string;
@@ -176,11 +177,18 @@ export const readSends = async (chat: string | null) => {
 	});
 	return items as Send[];
 };
-export const send = async (chat: string | null, parent: string | null, text: string) => {
+export const send = async (
+	chat: string | null,
+	parent: string | null,
+	text: string,
+	replaces: string | null = null
+) => {
 	const operation = uuidv4();
+	const kind = replaces ? 'regenerate' : 'next';
 	learn(
 		{
 			operation,
+			kind,
 			message: null,
 			chat,
 			state: 'prepared',
@@ -193,12 +201,12 @@ export const send = async (chat: string | null, parent: string | null, text: str
 	);
 	const mark = seen;
 	try {
-		const receipt = await local('/api/send', {
-			operation,
-			conversationId: chat,
-			parentId: parent,
-			text
-		});
+		const receipt = await local(
+			'/api/send',
+			replaces
+				? { kind, operation, conversationId: chat, parentId: parent, replaces }
+				: { kind, operation, conversationId: chat, parentId: parent, text }
+		);
 		sends.update((all) => ({
 			...all,
 			[operation]: {
@@ -224,6 +232,17 @@ export const openSend = derived([openChat, sends], ([$open, $sends]) => {
 		.at(-1);
 	return newest && newest.state !== 'terminalConfirmed' ? newest : null;
 });
+export const stop = async () => {
+	const op = get(openSend);
+	if (!op || !['accepted', 'streaming'].includes(op.state)) return null;
+	const { stopped, reason } = await local('/api/operation', {
+		kind: 'stop',
+		operation: op.operation
+	});
+	return stopped ? null : `Stop: ${reason}`;
+};
+export const firstMessage =
+	'Not available for the first message: the shown chat does not hold the id of its root node.';
 export const sendReason = derived([blocked, openSend], ([$blocked, $send]) =>
 	$blocked
 		? `Send is disabled. ${$blocked} The draft is kept.`
@@ -352,14 +371,19 @@ const stored = async (id: string) => {
 	return value;
 };
 
+class Refused extends Error {}
+export const unchanged = (reason: string) =>
+	`${reason}${reason.endsWith('.') ? '' : '.'} The chat did not change.`;
 const operation = async (action: { kind: string; id: string; title?: string }) => {
 	const result = await local('/api/operation', action);
-	if (result.state === 'refused') throw new Error(`${result.reason}. The chat did not change.`);
-	const { title, archived } = await local(`/api/status?id=${action.id}`);
+	if (result.state === 'refused') throw new Refused(unchanged(result.reason));
+	if (action.kind === 'delete') return true;
+	const { title, archived, pinned } = await local(`/api/status?id=${action.id}`);
 	return {
 		id: action.id,
 		title: action.title ?? title,
 		archived,
+		pinned,
 		chat: { title: action.title ?? title }
 	};
 };
@@ -641,6 +665,17 @@ const routes: [string, RegExp, Answer][] = [
 			})
 	],
 	[
+		'POST',
+		/^\/api\/v1\/chats\/([0-9a-f-]{36})\/pin$/,
+		async (_query, id) =>
+			operation({ kind: (await local(`/api/status?id=${id}`)).pinned ? 'unpin' : 'pin', id })
+	],
+	[
+		'DELETE',
+		/^\/api\/v1\/chats\/([0-9a-f-]{36})$/,
+		(_query, id) => operation({ kind: 'delete', id })
+	],
+	[
 		'GET',
 		/^\/api\/v1\/(folders\/active|folders\/shared|tools\/|functions\/|skills\/|chats\/all\/tags|chats\/[^/]+\/children)$/,
 		() => []
@@ -663,7 +698,14 @@ window.fetch = async (input, init) => {
 	const url = new URL(input instanceof Request ? input.url : input, location.href);
 	for (const [method, pattern, answer] of routes) {
 		const found = method === (init?.method ?? 'GET') && pattern.exec(url.pathname);
-		if (found) return Response.json(await answer(url.searchParams, found[1], String(init?.body)));
+		if (!found) continue;
+		try {
+			return Response.json(await answer(url.searchParams, found[1], String(init?.body)));
+		} catch (error) {
+			if (error instanceof Refused)
+				return Response.json({ detail: error.message }, { status: 409 });
+			throw error;
+		}
 	}
 	return request(input, init);
 };

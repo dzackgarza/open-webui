@@ -9,7 +9,11 @@
 	import DropdownMenu from '$lib/components/common/DropdownMenu.svelte';
 	import DropdownSub from '$lib/components/common/DropdownSub.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
-	import { getChatById, getChatPinnedStatusById } from '$lib/apis/chats';
+	import {
+		getChatById,
+		getChatPinnedStatusById,
+		toggleChatPinnedStatusById
+	} from '$lib/apis/chats';
 	import { settings, user } from '$lib/stores';
 	import { createMessagesList } from '$lib/utils';
 	import { saveChatPdf, saveTextPdf } from '$lib/utils/pdf';
@@ -32,6 +36,8 @@
 
 	export let archiveChatHandler: Function;
 	export let renameHandler: Function;
+	export let deleteHandler: Function;
+	export let onPinChange: (chat: { pinned: boolean }) => void;
 	export let onOpen: () => void = () => {};
 	export let onClose: Function;
 
@@ -44,6 +50,14 @@
 
 	let chat = null;
 	let showFullMessages = false;
+
+	const pinHandler = async () => {
+		const chat = await toggleChatPinnedStatusById(localStorage.token, chatId).catch((error) => {
+			toast.error(`${error}`);
+			return null;
+		});
+		if (chat) onPinChange(chat);
+	};
 
 	const checkPinned = async () => {
 		pinned = await getChatPinnedStatusById(localStorage.token, chatId);
@@ -149,12 +163,31 @@
 
 	<div slot="content">
 		<DropdownMenu className="select-none min-w-[12.5rem] transition">
-			<Unavailable label={pinned ? $i18n.t('Unpin') : $i18n.t('Pin')}>
-				{#if pinned}<PinSlashIcon className="size-3.5" strokeWidth="1.5" />{:else}<PinIcon
-						className="size-3.5"
-						strokeWidth="1.5"
-					/>{/if}
-			</Unavailable>
+			{#if $mutationReason}
+				<Unavailable label={pinned ? $i18n.t('Unpin') : $i18n.t('Pin')} reason={$mutationReason}>
+					{#if pinned}<PinSlashIcon className="size-3.5" strokeWidth="1.5" />{:else}<PinIcon
+							className="size-3.5"
+							strokeWidth="1.5"
+						/>{/if}
+				</Unavailable>
+			{:else}
+				<button
+					role="menuitem"
+					draggable="false"
+					class="flex h-[1.6875rem] gap-2 items-center rounded-xl px-2 text-[0.8125rem] cursor-pointer hover:bg-base-100 dark:hover:bg-base-900 w-full"
+					on:click={() => {
+						pinHandler();
+					}}
+				>
+					{#if pinned}
+						<PinSlashIcon className="size-3.5" strokeWidth="1.5" />
+						<div class="flex items-center">{$i18n.t('Unpin')}</div>
+					{:else}
+						<PinIcon className="size-3.5" strokeWidth="1.5" />
+						<div class="flex items-center">{$i18n.t('Pin')}</div>
+					{/if}
+				</button>
+			{/if}
 
 			{#if $mutationReason}
 				<Unavailable label={$i18n.t('Rename')} reason={$mutationReason}
@@ -259,9 +292,23 @@
 				</button>
 			{/if}
 
-			<Unavailable label={$i18n.t('Delete')}
-				><TrashIcon className="size-3.5" strokeWidth="1.5" /></Unavailable
-			>
+			{#if $mutationReason}
+				<Unavailable label={$i18n.t('Delete')} reason={$mutationReason}
+					><TrashIcon className="size-3.5" strokeWidth="1.5" /></Unavailable
+				>
+			{:else}
+				<button
+					role="menuitem"
+					draggable="false"
+					class="flex h-[1.6875rem] gap-2 items-center rounded-xl px-2 text-[0.8125rem] cursor-pointer hover:bg-base-100 dark:hover:bg-base-900 w-full"
+					on:click={() => {
+						deleteHandler();
+					}}
+				>
+					<TrashIcon className="size-3.5" strokeWidth="1.5" />
+					<div class="flex items-center">{$i18n.t('Delete')}</div>
+				</button>
+			{/if}
 		</DropdownMenu>
 	</div>
 </Dropdown>

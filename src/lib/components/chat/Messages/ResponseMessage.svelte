@@ -45,7 +45,7 @@
 	import ProfileImage from './ProfileImage.svelte';
 	import Image from '$lib/components/common/Image.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
-	import { later, withRetry } from '$lib/cos';
+	import { later, send, sendReason, withRetry } from '$lib/cos';
 	import RateComment from './RateComment.svelte';
 	import WebSearchResults from './ResponseMessage/WebSearchResults.svelte';
 	import Sparkles from '$lib/components/layout/Sidebar/icons/Sparkles.svelte';
@@ -85,6 +85,7 @@
 		output?: OutputItem[];
 		cosUnknown?: { id: string; contentType: string; text: string }[];
 		cosSend?: string;
+		parentId?: string | null;
 		contextSummary?: string;
 		files?: { type: string; url: string }[];
 		timestamp: number;
@@ -1274,14 +1275,25 @@
 									</button>
 								</Tooltip>
 
-								<Tooltip content={`${$i18n.t('Retry')}: ${later}`} placement="bottom">
+								<Tooltip
+									content={$sendReason ? `${$i18n.t('Retry')}: ${$sendReason}` : $i18n.t('Retry')}
+									placement="bottom"
+								>
 									<button
 										type="button"
-										disabled
-										aria-label={`${$i18n.t('Retry')}: ${later}`}
+										disabled={!!$sendReason}
+										on:click={() =>
+											send(chatId, message.parentId ?? null, '', message.id).catch((error) =>
+												toast.error(`${error}`)
+											)}
+										aria-label={$sendReason
+											? `${$i18n.t('Retry')}: ${$sendReason}`
+											: $i18n.t('Retry')}
 										class="{isLastMessage || ($settings?.highContrastMode ?? false)
 											? 'visible'
-											: 'hover-reveal'} inline-flex size-7 shrink-0 items-center justify-center p-1.5 rounded-lg opacity-40 cursor-not-allowed"
+											: 'hover-reveal'} regenerate-response-button inline-flex size-7 shrink-0 items-center justify-center p-1.5 rounded-lg {$sendReason
+											? 'opacity-40 cursor-not-allowed'
+											: 'hover:bg-base-1000/5 dark:hover:bg-base-0/5 dark:hover:text-base-400 hover:text-base-600 transition'}"
 									>
 										<svg
 											class="size-4"
