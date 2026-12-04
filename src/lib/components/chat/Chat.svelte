@@ -1921,6 +1921,13 @@
 	let cosBranch: Branch | null = null;
 	const cosSubmit = async (text: string) => {
 		if (!text.trim()) return;
+		const attached = files.filter((file) => file.cos);
+		await Promise.all(attached.map((file) => file.upload));
+		const failed = attached.filter((file) => file.status !== 'uploaded');
+		if (failed.length)
+			return toast.error(
+				`${failed.map((file) => `${file.name}: ${file.error}`).join(' ')} The message was not sent.`
+			);
 		const open = $chatId || null;
 		const branch = open ? null : cosBranch;
 		let parent = open || branch ? history.currentId : null;
@@ -1928,9 +1935,17 @@
 			parent = history.messages[parent].parentId;
 		const draftChat = getDraftChatId();
 		try {
-			const op = await cosSend(open, parent, text.trim(), null, branch);
+			const op = await cosSend(
+				open,
+				parent,
+				text.trim(),
+				null,
+				branch,
+				attached.map((file) => file.attachment)
+			);
 			if (op.state === 'notSent') return keepText(op, true);
 			cosCleared.add(op.operation);
+			files = files.filter((file) => !attached.includes(file));
 			prompt = '';
 			messageInput?.setText('');
 			await clearDraft(draftChat);

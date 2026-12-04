@@ -75,6 +75,29 @@ export const local = async (path: string, body?: object) => {
 	return value;
 };
 
+export type Attachment = {
+	id: string;
+	libraryFileId: string | null;
+	name: string;
+	mime: string;
+	size: number;
+};
+export const upload = (file: File, progress: (fraction: number) => void) =>
+	new Promise<Attachment>((resolve, reject) => {
+		const xhr = new XMLHttpRequest();
+		xhr.open('POST', `/api/upload?name=${encodeURIComponent(file.name)}`);
+		xhr.setRequestHeader('x-cos-chat', nonce);
+		xhr.setRequestHeader('Content-Type', file.type);
+		xhr.upload.onprogress = (event) => progress(event.loaded / event.total);
+		xhr.onload = () => {
+			const value = JSON.parse(xhr.responseText);
+			if (xhr.status === 200) resolve(value);
+			else reject(new Error(value.reason ?? value.error));
+		};
+		xhr.onerror = () => reject(new Error('The local service did not answer.'));
+		xhr.send(file);
+	});
+
 export const later = 'Not yet available (T013)';
 export const atRest = ['notSent', 'refused', 'recoveryEnded', 'unknownAnswer', 'terminalConfirmed'];
 export const withRetry = ['notSent', 'refused', 'recoveryEnded', 'unknownAnswer'];
@@ -222,7 +245,7 @@ export const branchOf = async ({ conversation, message }: Branch) => {
 };
 const start = async (
 	item: Pick<Send, 'kind' | 'chat' | 'message' | 'parent' | 'sent'>,
-	body: Record<string, string | null | Branch>
+	body: Record<string, string | null | Branch | Attachment[]>
 ) => {
 	const operation = uuidv4();
 	learn({ ...item, operation, state: 'prepared', reason: null, text: '' }, true);
@@ -255,7 +278,8 @@ export const send = (
 	parent: string | null,
 	text: string,
 	replaces: string | null = null,
-	branchFrom: Branch | null = null
+	branchFrom: Branch | null = null,
+	attachments: Attachment[] = []
 ) =>
 	replaces
 		? start(
@@ -264,7 +288,7 @@ export const send = (
 			)
 		: start(
 				{ kind: 'next', chat, message: null, parent, sent: text },
-				{ parentId: parent, text, ...(branchFrom ? { branchFrom } : {}) }
+				{ parentId: parent, text, attachments, ...(branchFrom ? { branchFrom } : {}) }
 			);
 export const retryOf = (failed: Send | undefined) =>
 	failed &&

@@ -28,7 +28,8 @@
 
 	import { createPicker, getAuthToken } from '$lib/utils/google-drive-picker';
 	import { pickAndDownloadFiles } from '$lib/utils/onedrive-file-picker';
-	import { later, openSend, sendReason, stop } from '$lib/cos';
+	import { later, openSend, sendReason, stop, upload, type Attachment } from '$lib/cos';
+	import CosAttachment from './MessageInput/CosAttachment.svelte';
 
 	const dispatch = createEventDispatcher();
 	const submit = (text: string) => {
@@ -61,7 +62,6 @@
 		normalizeImageFile,
 		compressImage,
 		createMessagesList,
-		extractContentFromFile,
 		extractCurlyBraceWords,
 		extractInputVariables,
 		getAge,
@@ -74,7 +74,6 @@
 		getWeekday,
 		isRasterImageContentType
 	} from '$lib/utils';
-	import { uploadFile } from '$lib/apis/files';
 	import { filesystemFile, getCwd, templatesApi, uploadNewFileToMachine } from '$lib/apis/machines';
 	import { isSavedChatId } from '$lib/utils/chatId';
 	import { generateAutoCompletion } from '$lib/apis';
@@ -1128,139 +1127,42 @@
 		if ($embed?.file?.attachedFiles === attachedFiles) embed.set(null);
 	});
 
-	const uploadFileHandler = async (file, process = true, itemData = {}) => {
-		if ($_user?.role !== 'admin' && !($_user?.permissions?.chat?.file_upload ?? true)) {
-			toast.error($i18n.t('You do not have permission to upload files.'));
-			return null;
-		}
-
-		const filesystemUploadMachine = getFilesystemUploadMachine();
-
-		if (!filesystemUploadMachine && fileUploadCapableModels.length !== selectedModelIds.length) {
-			toast.error($i18n.t('Model(s) do not support file upload'));
-			return null;
-		}
-
-		const tempItemId = uuidv4();
-		const fileItem: any = {
+	let uploadQueue = Promise.resolve();
+	const uploadFileHandler = async (file: File, _process = true, itemData = {}) => {
+		const fileItem = {
 			type: 'file',
+			cos: true,
 			file: '',
-			id: null,
+			id: null as string | null,
 			url: '',
 			name: file.name,
-			collection_name: '',
-			status: 'uploading',
+			status: 'waiting',
+			progress: 0,
 			size: file.size,
 			error: '',
-			itemId: tempItemId,
-			...($settings?.defaultUploadContext === 'full' ? { context: 'full' } : {}),
+			itemId: uuidv4(),
+			attachment: null as Attachment | null,
+			upload: uploadQueue,
 			...itemData
 		};
-
-		if (fileItem.size == 0) {
-			toast.error($i18n.t('You cannot upload an empty file.'));
-			return null;
-		}
-
 		files = [...files, fileItem];
-
-		if (filesystemUploadMachine) {
-			fileItem.type = 'filesystem';
-			fileItem.file = file;
-			fileItem.machine_id = $selectedMachineId;
-			fileItem.session_id = chatId || null;
-			if (!chatId && filesystemUploadMachine.scope === 'chat') {
-				fileItem.status = 'pending';
-				files = files;
-				return;
-			}
-
-			if (!(await uploadMachineFile(fileItem, fileItem.session_id))) {
-				files = files.filter((item) => item?.itemId !== tempItemId);
-			}
-			onUpdate({ file: fileItem });
-			return;
-		}
-
-		if (!$temporary) {
+		fileItem.upload = uploadQueue = uploadQueue.then(async () => {
+			if (!files.includes(fileItem)) return;
+			fileItem.status = 'uploading';
+			files = files;
 			try {
-				let metadata = null;
-				if (
-					(file.type.startsWith('audio/') || file.type.startsWith('video/')) &&
-					$settings?.audio?.stt?.language
-				) {
-					metadata = {
-						language: $settings?.audio?.stt?.language
-					};
-				}
-
-				const uploadedFile = await uploadFile(localStorage.token, file, metadata, process);
-
-				if (uploadedFile) {
-					console.log('File upload completed:', {
-						id: uploadedFile.id,
-						name: fileItem.name,
-						collection: uploadedFile?.meta?.collection_name
-					});
-
-					if (uploadedFile.error) {
-						console.warn('File upload warning:', uploadedFile.error);
-						toast.warning(uploadedFile.error);
-					}
-
-					fileItem.status = 'uploaded';
-					fileItem.file = uploadedFile;
-					fileItem.id = uploadedFile.id;
-					fileItem.collection_name =
-						uploadedFile?.meta?.collection_name || uploadedFile?.collection_name;
-					fileItem.content_type = uploadedFile.meta?.content_type || uploadedFile.content_type;
-					fileItem.url = `${uploadedFile.id}`;
-
+				fileItem.attachment = await upload(file, (fraction) => {
+					fileItem.progress = fraction;
 					files = files;
-				} else {
-					fileItem.status = 'error';
-					fileItem.error = $i18n.t('Failed to upload file.');
-					files = files.filter((item) => item?.itemId !== tempItemId);
-				}
-			} catch (e) {
-				fileItem.status = 'error';
-				fileItem.error = `${e}`;
-				toast.error(`${e}`);
-				files = files.filter((item) => item?.itemId !== tempItemId);
-			} finally {
-				onUpdate({ file: fileItem });
-			}
-		} else {
-			const content = await extractContentFromFile(file).catch((error) => {
-				toast.error(
-					$i18n.t('Failed to extract content from the file: {{error}}', { error: error })
-				);
-				return null;
-			});
-
-			if (content === null) {
-				fileItem.status = 'error';
-				fileItem.error = $i18n.t('Failed to extract content from the file.');
-				toast.error($i18n.t('Failed to extract content from the file.'));
-				files = files.filter((item) => item?.itemId !== tempItemId);
-				onUpdate({ file: fileItem });
-				return null;
-			} else {
-				console.log('Extracted content from file:', {
-					name: file.name,
-					size: file.size,
-					content: content
 				});
-
+				fileItem.id = fileItem.attachment.id;
 				fileItem.status = 'uploaded';
-				fileItem.type = 'text';
-				fileItem.content = content;
-				fileItem.id = uuidv4();
-
-				files = files;
-				onUpdate({ file: fileItem });
+			} catch (error) {
+				fileItem.status = 'error';
+				fileItem.error = (error as Error).message;
 			}
-		}
+			files = files;
+		});
 	};
 
 	const inputFilesHandler = async (inputFiles) => {
@@ -2293,6 +2195,14 @@
 													</button>
 												</div>
 											</div>
+										{:else if file.cos}
+											<CosAttachment
+												{file}
+												remove={() => {
+													files.splice(fileIdx, 1);
+													files = files;
+												}}
+											/>
 										{:else}
 											<FileItem
 												item={file}
