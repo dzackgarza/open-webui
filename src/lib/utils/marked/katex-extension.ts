@@ -236,9 +236,16 @@ export default function (options = {}) {
 	};
 }
 
+const atLineStart = (src: string, i: number) => {
+	let j = i - 1;
+	while (j >= 0 && (src[j] === ' ' || src[j] === '\t')) j -= 1;
+	return j < 0 || src[j] === '\n';
+};
+
 function katexStart(src, displayMode: boolean) {
 	for (let i = 0; i < src.length; i++) {
 		const ch = src.charCodeAt(i);
+		if (displayMode && (ch === 36 || ch === 92) && !atLineStart(src, i)) continue;
 
 		if (ch === 36) {
 			if (displayMode && src.charAt(i + 1) !== '$') {
