@@ -45,7 +45,8 @@
 	import ProfileImage from './ProfileImage.svelte';
 	import Image from '$lib/components/common/Image.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
-	import { later, retryOf, send, sendReason, sends, withRetry } from '$lib/cos';
+	import { atRest, later, retryOf, send, sendReason, sends, withRetry } from '$lib/cos';
+	import ReplyProgress from './ReplyProgress.svelte';
 	import CosMoreActions from './CosMoreActions.svelte';
 	import RateComment from './RateComment.svelte';
 	import WebSearchResults from './ResponseMessage/WebSearchResults.svelte';
@@ -952,7 +953,12 @@
 										class="mt-1 max-h-80 overflow-auto rounded-lg bg-base-50 p-2 text-xs whitespace-pre-wrap dark:bg-base-850">{block.text}</pre>
 								</Collapsible>
 							{/each}
-							{#if message.error !== true}
+							{#if message.cosSend && !atRest.includes(message.cosSend)}
+								<ReplyProgress
+									content={message.content ?? ''}
+									since={$sends[message.id.slice(4)].started}
+								/>
+							{:else if message.error !== true}
 								<ContentRenderer
 									id={`${chatId}-${message.id}`}
 									{chatId}
@@ -1015,7 +1021,7 @@
 								/>
 							{/if}
 
-							{#if !compacting && !message.done && !message.error && (hasResponseContent || !hasVisibleStatus)}
+							{#if !compacting && !message.cosSend && !message.done && !message.error && (hasResponseContent || !hasVisibleStatus)}
 								<div class="text-[0.90625rem] leading-relaxed">
 									<span
 										class="inline-block w-[0.125rem] h-3.5 bg-base-400 dark:bg-base-500 ml-0.5 animate-cursor-pulse align-text-bottom"

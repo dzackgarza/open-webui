@@ -60,6 +60,7 @@ export type Send = {
 	parent: string | null;
 	mine: boolean;
 	at: number;
+	started: number;
 	seen: number;
 };
 
@@ -171,7 +172,9 @@ export const syncStatus = derived([upstream, clock], ([$upstream, now]) => {
 	const { okAt, failedAt, error } = $upstream.sync;
 	const title = [
 		okAt ? `Last complete sync: ${new Date(okAt).toLocaleString()}` : 'No sync has completed.',
-		failedAt ? `Last sync that did not complete: ${new Date(failedAt).toLocaleString()}: ${error}` : null,
+		failedAt
+			? `Last sync that did not complete: ${new Date(failedAt).toLocaleString()}: ${error}`
+			: null,
 		`The service syncs the chat list and the open chats every ${Math.round($upstream.syncEvery / 60000)} min.`
 	]
 		.filter((line) => line !== null)
@@ -233,6 +236,7 @@ const learn = (item: Partial<Send> & { operation: string }, mine = false) =>
 				...item,
 				mine: mine || known?.mine === true,
 				at: Date.now(),
+				started: known?.started ?? Date.now(),
 				seen: ++seen
 			} as Send
 		};
@@ -242,13 +246,14 @@ export const readSends = async (chat: string | null) => {
 	const { items } = await local(chat ? `/api/sends?chat=${chat}` : '/api/sends');
 	sends.update((all) => {
 		const next = { ...all };
-		for (const item of items as Omit<Send, 'mine' | 'at' | 'seen'>[]) {
+		for (const item of items as Omit<Send, 'mine' | 'at' | 'started' | 'seen'>[]) {
 			const known = next[item.operation];
 			if (known && known.seen > start) continue;
 			next[item.operation] = {
 				...item,
 				mine: known?.mine ?? false,
 				at: known?.at ?? Date.now(),
+				started: known?.started ?? Date.now(),
 				seen: known?.seen ?? 0
 			};
 		}
