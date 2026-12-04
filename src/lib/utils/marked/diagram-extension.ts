@@ -71,21 +71,19 @@ const copyChildren = (target: Element, source: Element) => {
 	}
 };
 
-export const diagramImage = (source: string, style: CSSStyleDeclaration) => {
-	const parsed = parse(source)!;
+export const diagramImage = (parsed: Element, style: CSSStyleDeclaration) => {
 	const root = document.implementation.createHTMLDocument('').createElementNS(svgNamespace, 'svg');
-	root.setAttribute('font-family', style.fontFamily || 'sans-serif');
-	root.setAttribute('font-weight', style.fontWeight || 'normal');
+	root.setAttribute('font-family', style.fontFamily);
+	root.setAttribute('font-weight', style.fontWeight);
 	root.setAttribute('color', style.color);
 	copyAttributes(root, parsed);
 	copyChildren(root, parsed);
 	return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(root))}`;
 };
 
-export const diagramWidth = (source: string) => {
-	const parsed = parse(source)!;
+export const diagramWidth = (parsed: Element) => {
 	const width = parsed.getAttribute('width') ?? parsed.getAttribute('viewBox')?.split(/[\s,]+/)[2];
-	return width && /^[\d.]+$/.test(width) ? `${width}px` : (width ?? '100%');
+	return width && /^[\d.]+$/.test(width) ? `${width}px` : width;
 };
 
 export default function () {
@@ -102,8 +100,8 @@ export default function () {
 					const box = boxed.exec(src);
 					const match = box ?? bare.exec(src);
 					if (!match) return;
-					const svg = box ? box[2] : match[1];
-					if (!parse(svg)) return;
+					const svg = parse(box ? box[2] : match[1]);
+					if (!svg) return;
 					return {
 						type: 'diagram',
 						raw: match[0],

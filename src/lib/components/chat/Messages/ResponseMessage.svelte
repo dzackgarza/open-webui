@@ -955,7 +955,7 @@
 							{/each}
 							{#if message.cosSend && !atRest.includes(message.cosSend)}
 								<ReplyProgress
-									content={message.content ?? ''}
+									content={message.content}
 									since={$sends[message.id.slice(4)].started}
 								/>
 							{:else if message.error !== true}

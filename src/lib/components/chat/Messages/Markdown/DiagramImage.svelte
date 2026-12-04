@@ -3,7 +3,7 @@
 	import { theme } from '$lib/stores';
 	import { diagramImage, diagramWidth } from '$lib/utils/marked/diagram-extension';
 
-	export let svg: string;
+	export let svg: Element;
 	export let align: string;
 
 	let box: HTMLDivElement;
