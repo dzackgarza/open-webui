@@ -44,7 +44,7 @@
 	export let query = '';
 
 	export let orderBy = 'updated_at';
-	export let direction = 'desc'; // 'asc' or 'desc'
+	export let direction = 'desc';
 
 	$: if (!show) {
 		query = '';
@@ -75,7 +75,7 @@
 	};
 
 	const deleteHandler = async (chatId) => {
-		const res = await deleteChatById(localStorage.token, chatId).catch((error) => {
+		const res = await deleteChatById(localStorage.token, chatId, false).catch((error) => {
 			toast.error(`${error}`);
 		});
 
@@ -257,24 +257,6 @@
 											: 'pt-5'} pb-2 px-2"
 									>
 										{$i18n.t(chat.time_range)}
-										<!-- localisation keys for time_range to be recognized from the i18next parser (so they don't get automatically removed):
-							{$i18n.t('Today')}
-							{$i18n.t('Yesterday')}
-							{$i18n.t('Previous 7 days')}
-							{$i18n.t('Previous 30 days')}
-							{$i18n.t('January')}
-							{$i18n.t('February')}
-							{$i18n.t('March')}
-							{$i18n.t('April')}
-							{$i18n.t('May')}
-							{$i18n.t('June')}
-							{$i18n.t('July')}
-							{$i18n.t('August')}
-							{$i18n.t('September')}
-							{$i18n.t('October')}
-							{$i18n.t('November')}
-							{$i18n.t('December')}
-							-->
 									</div>
 								{/if}
 
@@ -315,7 +297,7 @@
 														nextWeek: 'dddd',
 														lastDay: '[Yesterday]',
 														lastWeek: '[Last] dddd',
-														sameElse: 'L' // use localized format, otherwise dayjs.calendar() defaults to DD/MM/YYYY
+														sameElse: 'L'
 													})
 											)}
 										</div>
@@ -444,119 +426,6 @@
 					</div>
 				{/if}
 
-				<!-- {#if chats !== null}
-					{#if chats.length > 0}
-						<div class="w-full">
-							<div class="text-left text-sm w-full mb-3 max-h-[22rem] overflow-y-scroll">
-								<div class="relative overflow-x-auto">
-									<table
-										class="w-full text-sm text-left text-base-600 dark:text-base-400 table-auto"
-									>
-										<thead
-											class="text-xs text-base-700 uppercase bg-transparent dark:text-base-200 border-b-1 border-base-50 dark:border-base-850/30"
-										>
-											<tr>
-												<th scope="col" class="px-3 py-2"> {$i18n.t('Name')} </th>
-												<th scope="col" class="px-3 py-2 hidden md:flex">
-													{$i18n.t('Created At')}
-												</th>
-												<th scope="col" class="px-3 py-2 text-right" />
-											</tr>
-										</thead>
-										<tbody>
-											{#each chats as chat, idx}
-												<tr
-													class="bg-transparent {idx !== chats.length - 1 &&
-														'border-b'} border-base-50 dark:border-base-850/30 text-xs"
-												>
-													<td class="px-3 py-1 w-2/3">
-														<a href="/c/{chat.id}" target="_blank">
-															<div class=" hover:underline line-clamp-1">
-																{chat.title}
-															</div>
-														</a>
-													</td>
-
-													<td class=" px-3 py-1 hidden md:flex h-[2.5rem]">
-														<div class="my-auto">
-															{dayjs(chat.created_at * 1000).format('LLL')}
-														</div>
-													</td>
-
-													<td class="px-3 py-1 text-right">
-														<div class="flex justify-end w-full">
-															{#if unarchiveHandler}
-																<Tooltip content={$i18n.t('Unarchive Chat')}>
-																	<button
-																		aria-label={$i18n.t('Unarchive Chat')}
-																		class="self-center w-fit text-sm px-2 py-2 hover:bg-base-1000/5 dark:hover:bg-base-0/5 rounded-xl"
-																		on:click={async () => {
-																			unarchiveHandler(chat.id);
-																		}}
-																	>
-																		<svg
-																			xmlns="http://www.w3.org/2000/svg"
-																			fill="none"
-																			viewBox="0 0 24 24"
-																			stroke-width="1.5"
-																			stroke="currentColor"
-																			class="size-4"
-																		>
-																			<path
-																				stroke-linecap="round"
-																				stroke-linejoin="round"
-																				d="M9 8.25H7.5a2.25 2.25 0 0 0-2.25 2.25v9a2.25 2.25 0 0 0 2.25 2.25h9a2.25 2.25 0 0 0 2.25-2.25v-9a2.25 2.25 0 0 0-2.25-2.25H15m0-3-3-3m0 0-3 3m3-3V15"
-																			/>
-																		</svg>
-																	</button>
-																</Tooltip>
-															{/if}
-
-															<Tooltip content={$i18n.t('Delete Chat')}>
-																<button
-																	aria-label={$i18n.t('Delete Chat')}
-																	class="self-center w-fit text-sm px-2 py-2 hover:bg-base-1000/5 dark:hover:bg-base-0/5 rounded-xl"
-																	on:click={async () => {
-																		deleteHandler(chat.id);
-																	}}
-																>
-																	<svg
-																		xmlns="http://www.w3.org/2000/svg"
-																		fill="none"
-																		viewBox="0 0 24 24"
-																		stroke-width="1.5"
-																		stroke="currentColor"
-																		class="w-4 h-4"
-																	>
-																		<path
-																			stroke-linecap="round"
-																			stroke-linejoin="round"
-																			d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0"
-																		/>
-																	</svg>
-																</button>
-															</Tooltip>
-														</div>
-													</td>
-												</tr>
-											{/each}
-										</tbody>
-									</table>
-								</div>
-							</div>
-
-							<slot name="footer"></slot>
-						</div>
-					{:else}
-						<div class="text-left text-sm w-full mb-8">
-							{emptyPlaceholder || $i18n.t('No chats found.')}
-						</div>
-					{/if}
-				{:else}
-					<div class="w-full h-full">
-						<Spinner />
-					</div>
-				{/if} -->
 			</div>
 		</div>
 	</div>

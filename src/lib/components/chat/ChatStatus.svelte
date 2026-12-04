@@ -55,7 +55,6 @@
 			load();
 	};
 
-	// Sub-agents report only that they started.
 	const interval = setInterval(() => {
 		if (!document.hidden && (waiting || running)) load();
 	}, 3000);
@@ -73,7 +72,7 @@
 
 	const stop = async (child: ChatChild) => {
 		try {
-			if (child.type === 'timer') await deleteChatById(localStorage.token, child.id);
+			if (child.type === 'timer') await deleteChatById(localStorage.token, child.id, false);
 			else await stopTasksByChatId(localStorage.token, child.id);
 		} catch (error) {
 			toast.error(`${error}`);

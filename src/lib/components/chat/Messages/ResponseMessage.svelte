@@ -1099,6 +1099,33 @@
 								</Tooltip>
 							{/if}
 						{:else if message.done || siblings.length > 1}
+							{#if siblings.length > 1}
+								<div class="flex self-center min-w-fit" dir="ltr">
+									<button
+										type="button"
+										aria-label={$i18n.t('Previous message')}
+										disabled={siblings.indexOf(message.id) === 0}
+										class="self-center inline-flex size-7 shrink-0 items-center justify-center p-1.5 hover:bg-base-1000/5 dark:hover:bg-base-0/5 dark:hover:text-base-400 hover:text-base-600 rounded-md transition disabled:opacity-40 previous-message-button"
+										on:click={() => showPreviousMessage(message)}
+									>
+										<ChevronRightIcon className="size-4 rotate-180" />
+									</button>
+									<div
+										class="text-sm tracking-widest font-normal self-center dark:text-base-500 min-w-fit cos-sibling-index"
+									>
+										{siblings.indexOf(message.id) + 1}/{siblings.length}
+									</div>
+									<button
+										type="button"
+										aria-label={$i18n.t('Next message')}
+										disabled={siblings.indexOf(message.id) === siblings.length - 1}
+										class="self-center inline-flex size-7 shrink-0 items-center justify-center p-1.5 hover:bg-base-1000/5 dark:hover:bg-base-0/5 dark:hover:text-base-400 hover:text-base-600 rounded-md transition disabled:opacity-40 next-message-button"
+										on:click={() => showNextMessage(message)}
+									>
+										<ChevronRightIcon className="size-4" />
+									</button>
+								</div>
+							{/if}
 							{#if message.done && onInsertToNote && visibleResponseContent}
 								<Tooltip content={$i18n.t('Insert into note')} placement="bottom">
 									<button

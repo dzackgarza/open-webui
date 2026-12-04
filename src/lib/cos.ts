@@ -471,6 +471,7 @@ const operation = async (action: {
 	title?: string;
 	project?: string | null;
 	deleteFiles?: boolean | null;
+	node?: string;
 }) => {
 	pending(action.id, true);
 	const result = await local('/api/operation', action).catch((error: Error) => {
@@ -491,6 +492,7 @@ const operation = async (action: {
 	};
 };
 
+export const selectVersion = (id: string, node: string) => operation({ kind: 'select', id, node });
 const row = ({ id, title, updatedAt, fragment }: Summary) => {
 	const at = Date.parse(updatedAt) / 1000;
 	return { id, title, updated_at: at, created_at: at, last_read_at: at, snippet: fragment };

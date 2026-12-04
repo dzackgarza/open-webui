@@ -1805,8 +1805,13 @@
 
 	const reloadStored = (event: Event) => {
 		const { id, state } = (event as CustomEvent<{ id: string; state: string }>).detail;
-		if (id === $chatId && chat?.id === id && ['verified', 'partial', 'stale'].includes(state))
-			void refreshChat();
+		if (
+			id === $chatId &&
+			chat?.id === id &&
+			!cosShown &&
+			['verified', 'partial', 'stale'].includes(state)
+		)
+			void loadChat();
 	};
 
 	let cosShown: {
@@ -5809,7 +5814,7 @@
 			if (!createdChat?.id) throw new Error($i18n.t('Failed to create chat'));
 			if (!Object.values(_history.messages).some((message) => message.role === 'assistant')) {
 				await initializeMachineDirectory(createdChat.id, context).catch(async (error) => {
-					if (await deleteChatById(localStorage.token, createdChat.id).catch(() => null))
+					if (await deleteChatById(localStorage.token, createdChat.id, false).catch(() => null))
 						throw error;
 				});
 			}

@@ -264,7 +264,6 @@
 			activatePage(target);
 			const url = new URL($pageUrl);
 			url.searchParams.set('page', target);
-			// The old page was flushed above; the new editor is still initializing.
 			await goto(url.pathname + url.search, {
 				replaceState: true,
 				noScroll: true,
@@ -359,7 +358,6 @@
 	}
 	$: if (currentNoteComments && (!commentsEnabled || currentNoteComments.resource_id !== note?.id))
 		currentNoteComments = null;
-	// Editable notes comment from the formatting toolbar instead of the floating selection button.
 	$: selectionCommentsEnabled = commentsEnabled && versionIdx === null && !!note?.write_access;
 	const commentOnSelection = async () => {
 		const selected = selectedComment();
@@ -380,9 +378,7 @@
 	let noteChatExpanded = false;
 	let noteChatExpandButtonElement: HTMLButtonElement;
 	let noteChatMessageInput = null;
-	// The chat composer records audio; in a note chat it lands in the note instead of the message.
 	$: noteAudioHandler = note?.write_access ? (file: File) => inputFileHandler(file) : null;
-	// Opening a note lands in its body; the docked chat composer no longer takes focus.
 	let focusedNoteId = '';
 	const focusOpenedNote = (instance) => {
 		if (!instance || instance.isDestroyed || !note?.id || note.id === focusedNoteId) return;
@@ -422,7 +418,6 @@
 
 	let inputElement = null;
 
-	// Computed HTML for editor: fall back to markdown if HTML is missing
 	$: editorHtml =
 		activePage?.content?.html ||
 		(activePage?.content?.md ? marked.parse(activePage.content.md) : '');
@@ -591,7 +586,6 @@ ${content}
 			`${WEBUI_BASE_URL}/api`
 		);
 		if (res) {
-			// Step 1: Safely extract the response string
 			const response = res?.choices[0]?.message?.content ?? '';
 
 			try {
@@ -626,7 +620,7 @@ ${content}
 		if (!activePage.versions?.length) return;
 		let idx = versionIdx;
 
-		if (idx === null) idx = activePage.versions.length - 1; // latest
+		if (idx === null) idx = activePage.versions.length - 1;
 		const v = activePage.versions[idx];
 
 		activePage.content.json = v.json;
@@ -638,23 +632,19 @@ ${content}
 			const currentContent = activePage.content;
 
 			if (areContentsEqual(lastVersion, currentContent)) {
-				// remove the last version
 				activePage.versions = activePage.versions.slice(0, -1);
 			}
 		}
 	}
 
-	// Navigation
 	function versionNavigateHandler(direction) {
 		if (!activePage.versions || activePage.versions.length === 0) return;
 
 		if (versionIdx === null) {
-			// Get latest snapshots
 			const lastVersion = activePage.versions.at(-1);
 			const currentContent = activePage.content;
 
 			if (!areContentsEqual(lastVersion, currentContent)) {
-				// If the current content is different from the last version, insert a new version
 				insertNoteVersion(note);
 				versionIdx = activePage.versions.length - 1;
 			} else {
@@ -666,10 +656,9 @@ ${content}
 			if (versionIdx > 0) versionIdx -= 1;
 		} else if (direction === 'next') {
 			if (versionIdx < activePage.versions.length - 1) versionIdx += 1;
-			else versionIdx = null; // Reset to latest
+			else versionIdx = null;
 
 			if (versionIdx === activePage.versions.length - 1) {
-				// If we reach the latest version, reset to null
 				versionIdx = null;
 			}
 		}
@@ -678,27 +667,22 @@ ${content}
 	}
 
 	const compressImageHandler = async (imageUrl, settings = {}, config = {}) => {
-		// Quick shortcut so we don’t do unnecessary work.
 		const settingsCompression = settings?.imageCompression ?? false;
 		const configWidth = config?.file?.image_compression?.width ?? null;
 		const configHeight = config?.file?.image_compression?.height ?? null;
 
-		// If neither settings nor config wants compression, return original URL.
 		if (!settingsCompression && !configWidth && !configHeight) {
 			return imageUrl;
 		}
 
-		// Default to null (no compression unless set)
 		let width = null;
 		let height = null;
 
-		// If user/settings want compression, pick their preferred size.
 		if (settingsCompression) {
 			width = settings?.imageCompressionSize?.width ?? null;
 			height = settings?.imageCompressionSize?.height ?? null;
 		}
 
-		// Apply config limits as an upper bound if any
 		if (configWidth && (width === null || width > configWidth)) {
 			width = configWidth;
 		}
@@ -706,7 +690,6 @@ ${content}
 			height = configHeight;
 		}
 
-		// Do the compression if required
 		if (width || height) {
 			return await compressImage(imageUrl, width, height);
 		}
@@ -720,7 +703,6 @@ ${content}
 	) => {
 		if (!uploadEditor || uploadEditor.isDestroyed || !file) return Promise.resolve(null);
 		const id = uuidv4();
-		// Keep upload UI local so unfinished files never enter saved or shared content.
 		uploadEditor.view.dispatch(
 			uploadEditor.state.tr.setMeta(fileUploadsKey, { add: { id, pos, file } })
 		);
@@ -813,7 +795,6 @@ ${content}
 				$settings?.audio?.stt?.language
 					? { language: $settings.audio.stt.language }
 					: null;
-			// Save the attachment as soon as it is uploaded; transcription runs on the server.
 			const uploaded = await uploadFile(localStorage.token, file, metadata, null, false);
 			if (!uploaded?.id) return null;
 			if (uploaded.error) toast.warning(uploaded.error);
@@ -842,8 +823,6 @@ ${content}
 		input.click();
 	};
 
-	// The docked composer is always mounted, so list existing chats without creating one;
-	// an empty note gets a draft whose backing chat is created on the first message.
 	const loadNoteChat = async (noteId: string) => {
 		noteChatId = null;
 		noteChats = [];
@@ -903,7 +882,7 @@ ${content}
 	const deleteNoteChat = async (chatId) => {
 		if (!note?.id || !chatId) return;
 
-		const deleted = await deleteChatById(localStorage.token, chatId).catch((error) => {
+		const deleted = await deleteChatById(localStorage.token, chatId, false).catch((error) => {
 			console.error('[note-chat] delete failed', { noteId: note?.id, chatId, error });
 			toast.error(`${error}`);
 			return null;
@@ -967,7 +946,6 @@ ${content}
 			return;
 		}
 
-		// Check if the dragged item is a file or image
 		if (e.dataTransfer?.types?.includes('Files') && e.dataTransfer?.items) {
 			const items = Array.from(e.dataTransfer.items);
 			const hasFiles = items.some((item) => item.kind === 'file');
@@ -1060,9 +1038,6 @@ ${content}
 
 		const dropzoneElement = document.getElementById('note-editor');
 
-		// dropzoneElement?.addEventListener('dragover', onDragOver);
-		// dropzoneElement?.addEventListener('drop', onDrop);
-		// dropzoneElement?.addEventListener('dragleave', onDragLeave);
 	});
 
 	onDestroy(() => {
@@ -1076,9 +1051,6 @@ ${content}
 		const dropzoneElement = document.getElementById('note-editor');
 
 		if (dropzoneElement) {
-			// dropzoneElement?.removeEventListener('dragover', onDragOver);
-			// dropzoneElement?.removeEventListener('drop', onDrop);
-			// dropzoneElement?.removeEventListener('dragleave', onDragLeave);
 		}
 	});
 	import PageTitle from '$lib/components/common/PageTitle.svelte';
@@ -1195,7 +1167,6 @@ ${content}
 									titleInputFocused = true;
 								}}
 								on:blur={(e) => {
-									// check if target is generate button
 									if (ignoreBlur) {
 										ignoreBlur = false;
 										return;
@@ -1256,7 +1227,6 @@ ${content}
 													aria-label={$i18n.t('Undo')}
 													on:click={() => {
 														editor.chain().focus().undo().run();
-														// versionNavigateHandler('prev');
 													}}
 													disabled={!editor.can().undo()}
 												>
@@ -1268,7 +1238,6 @@ ${content}
 													aria-label={$i18n.t('Redo')}
 													on:click={() => {
 														editor.chain().focus().redo().run();
-														// versionNavigateHandler('next');
 													}}
 													disabled={!editor.can().redo()}
 												>
@@ -1423,7 +1392,6 @@ ${content}
 									>
 								</div>
 								<div class=" flex items-center gap-1 w-fit py-1 px-1.5 rounded-lg min-w-fit">
-									<!-- check for same date, yesterday, last week, and other -->
 
 									{#if dayjs(note.created_at / 1000000)
 										.locale($i18n.language)
@@ -1635,22 +1603,17 @@ ${content}
 							</div>
 						</div>
 						{#if note}
-							<!-- The composer keeps its position; expanding only grows the conversation above it. -->
-							<!-- Collapsed, it floats over the page on the same fade as the folder composer. -->
-							<!-- It sits on the whole row, so the pages panel doesn't shift it. -->
 							<div
 								class="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex flex-col {noteChatExpanded
 									? ''
 									: 'bg-linear-to-t from-base-0 from-40% to-transparent pt-8 dark:from-base-900'}"
 							>
 								{#if noteChatExpanded}
-									<!-- The fade stays at the composer's height, so text beside the open chat stays readable. -->
 									<div
 										class="absolute inset-x-0 bottom-0 h-36 bg-linear-to-t from-base-0 from-40% to-transparent dark:from-base-900"
 									></div>
 								{/if}
 								<div class="relative flex justify-center">
-									<!-- Side padding lives on the column so the composer keeps its box in both states. -->
 									<div
 										class="pointer-events-auto flex w-full max-w-3xl flex-col rounded-t-3xl border border-b-0 {noteChatExpanded
 											? 'h-[min(60dvh,36rem)] border-base-100/40 bg-base-0 pt-1.5 dark:border-base-800/25 dark:bg-base-900'

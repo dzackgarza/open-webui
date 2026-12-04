@@ -8,6 +8,7 @@
 	import { toast } from 'svelte-sonner';
 	import { deleteChatMessageById, updateChatById } from '$lib/apis/chats';
 	import { copyToClipboard, extractCurlyBraceWords, getDeepestChildId } from '$lib/utils';
+	import { selectVersion } from '$lib/cos';
 	import { getOutputText } from './Messages/structuredOutput';
 
 	import Message from './Messages/Message.svelte';
@@ -115,8 +116,6 @@
 		messages = _messages.reverse();
 	};
 
-	// Throttle message list rebuilds to once per animation frame during streaming.
-	// Structural changes (currentId change) always rebuild immediately.
 	const handleHistoryChange = (currentId, _messages) => {
 		if (!currentId) {
 			messages = [];
@@ -127,12 +126,10 @@
 		lastCurrentId = currentId;
 
 		if (currentIdChanged) {
-			// Structural change: new chat, navigation, new message — rebuild immediately
 			cancelAnimationFrame(pendingRebuild);
 			pendingRebuild = null;
 			buildMessages();
 		} else if (_messages) {
-			// Content update (streaming) — throttle to once per frame
 			if (!pendingRebuild) {
 				pendingRebuild = requestAnimationFrame(() => {
 					pendingRebuild = null;
@@ -156,7 +153,6 @@
 		if (element) {
 			element.scrollTop = element.scrollHeight;
 
-			// Re-scroll across two frames as content-visibility resolves message heights.
 			requestAnimationFrame(() => {
 				if (element) {
 					element.scrollTop = element.scrollHeight;
@@ -207,7 +203,6 @@
 				messages: messages
 			});
 
-			// Keep local plain-content edits aligned with the saved chat response.
 			if (res?.chat?.history?.messages) {
 				for (const [id, msg] of Object.entries(res.chat.history.messages)) {
 					if (history.messages[id] && (msg as any).content) {
@@ -222,7 +217,6 @@
 	};
 
 	const gotoMessage = async (message, idx) => {
-		// Determine the correct sibling list (either parent's children or root messages)
 		let siblings;
 		if (message.parentId !== null) {
 			siblings = history.messages[message.parentId].childrenIds;
@@ -232,19 +226,16 @@
 				.map((msg) => msg.id);
 		}
 
-		// Clamp index to a valid range
 		idx = Math.max(0, Math.min(idx, siblings.length - 1));
 
 		let messageId = siblings[idx];
 
-		// If we're navigating to a different message
 		if (message.id !== messageId) {
 			history.currentId = getDeepestChildId(history, messageId);
 		}
 
 		await tick();
 
-		// Optional auto-scroll
 		if ($settings?.scrollOnBranchChange ?? true) {
 			const element = getMessagesContainer();
 			autoScroll = element
@@ -257,95 +248,20 @@
 		}
 	};
 
-	const showPreviousMessage = async (message) => {
-		const refocus = document.activeElement?.classList.contains('previous-message-button');
-		let messageId = message.id;
-
-		if (message.parentId !== null) {
-			messageId =
-				history.messages[message.parentId].childrenIds[
-					Math.max(history.messages[message.parentId].childrenIds.indexOf(message.id) - 1, 0)
-				];
-
-			if (message.id !== messageId) {
-				history.currentId = getDeepestChildId(history, messageId);
-			}
-		} else {
-			let childrenIds = Object.values(history.messages)
-				.filter((message) => message.parentId === null)
-				.map((message) => message.id);
-			messageId = childrenIds[Math.max(childrenIds.indexOf(message.id) - 1, 0)];
-
-			if (message.id !== messageId) {
-				history.currentId = getDeepestChildId(history, messageId);
-			}
-		}
-
-		await tick();
-
-		if (refocus) {
-			document
-				.querySelector<HTMLElement>(`#message-${messageId} .previous-message-button`)
-				?.focus();
-		}
-
-		if ($settings?.scrollOnBranchChange ?? true) {
-			const element = getMessagesContainer();
-			autoScroll = element
-				? element.scrollHeight - element.scrollTop <= element.clientHeight + 50
-				: false;
-
-			setTimeout(() => {
-				scrollToBottom();
-			}, 100);
+	type Sibling = { id: string; parentId: string };
+	const chooseSibling = async (message: Sibling, step: number) => {
+		const all = (history as { messages: Record<string, { childrenIds: string[] }> }).messages;
+		const siblings = all[message.parentId]?.childrenIds ?? [];
+		const target = siblings[siblings.indexOf(message.id) + step];
+		if (!target) return;
+		try {
+			await selectVersion(chatId, getDeepestChildId(history, target));
+		} catch (error) {
+			toast.error(`${error}`);
 		}
 	};
-
-	const showNextMessage = async (message) => {
-		const refocus = document.activeElement?.classList.contains('next-message-button');
-		let messageId = message.id;
-
-		if (message.parentId !== null) {
-			messageId =
-				history.messages[message.parentId].childrenIds[
-					Math.min(
-						history.messages[message.parentId].childrenIds.indexOf(message.id) + 1,
-						history.messages[message.parentId].childrenIds.length - 1
-					)
-				];
-
-			if (message.id !== messageId) {
-				history.currentId = getDeepestChildId(history, messageId);
-			}
-		} else {
-			let childrenIds = Object.values(history.messages)
-				.filter((message) => message.parentId === null)
-				.map((message) => message.id);
-			messageId =
-				childrenIds[Math.min(childrenIds.indexOf(message.id) + 1, childrenIds.length - 1)];
-
-			if (message.id !== messageId) {
-				history.currentId = getDeepestChildId(history, messageId);
-			}
-		}
-
-		await tick();
-
-		if (refocus) {
-			document.querySelector<HTMLElement>(`#message-${messageId} .next-message-button`)?.focus();
-		}
-
-		if ($settings?.scrollOnBranchChange ?? true) {
-			const element = getMessagesContainer();
-			autoScroll = element
-				? element.scrollHeight - element.scrollTop <= element.clientHeight + 50
-				: false;
-
-			setTimeout(() => {
-				scrollToBottom();
-			}, 100);
-		}
-	};
+	const showPreviousMessage = (message: Sibling) => chooseSibling(message, -1);
+	const showNextMessage = (message: Sibling) => chooseSibling(message, 1);
 
 	const rateMessage = async (messageId, rating) => {
 		history.messages[messageId].annotation = {
@@ -363,7 +279,6 @@
 		}
 		if (history.messages[messageId].role === 'user') {
 			if (submit) {
-				// New user message
 				let userPrompt = content;
 				let userMessageId = uuidv4();
 
@@ -377,7 +292,7 @@
 					content: userPrompt,
 					...(files && { files: files }),
 					models: selectedModels,
-					timestamp: Math.floor(Date.now() / 1000) // Unix epoch
+					timestamp: Math.floor(Date.now() / 1000)
 				};
 
 				let messageParentId = history.messages[messageId].parentId;
@@ -395,14 +310,12 @@
 				await tick();
 				await sendMessage(history, userMessageId);
 			} else {
-				// Edit user message
 				history.messages[messageId].content = content;
 				history.messages[messageId].files = files;
 				await updateChat();
 			}
 		} else {
 			if (submit) {
-				// New response message (Save As Copy)
 				const responseMessageId = uuidv4();
 				const message = history.messages[messageId];
 				const parentId = message.parentId;
@@ -417,13 +330,12 @@
 					feedbackId: undefined,
 					content: output !== undefined ? getOutputText(output) : content,
 					...(output !== undefined ? { output } : {}),
-					timestamp: Math.floor(Date.now() / 1000) // Unix epoch
+					timestamp: Math.floor(Date.now() / 1000)
 				};
 
 				history.messages[responseMessageId] = responseMessage;
 				history.currentId = responseMessageId;
 
-				// Append messageId to childrenIds of parent message
 				if (parentId !== null) {
 					history.messages[parentId].childrenIds = [
 						...history.messages[parentId].childrenIds,
@@ -433,7 +345,6 @@
 
 				await updateChat();
 			} else {
-				// Edit response message
 				if (content !== undefined) {
 					history.messages[messageId].originalContent = history.messages[messageId].content;
 					history.messages[messageId].content = content;
@@ -465,12 +376,10 @@
 		const parentMessageId = messageToDelete.parentId;
 		const childMessageIds = messageToDelete.childrenIds ?? [];
 
-		// Collect all grandchildren
 		const grandchildrenIds = childMessageIds.flatMap(
 			(childId) => history.messages[childId]?.childrenIds ?? []
 		);
 
-		// Update parent's children
 		if (parentMessageId && history.messages[parentMessageId]) {
 			history.messages[parentMessageId].childrenIds = [
 				...history.messages[parentMessageId].childrenIds.filter((id) => id !== messageId),
@@ -478,14 +387,12 @@
 			];
 		}
 
-		// Update grandchildren's parent
 		grandchildrenIds.forEach((grandchildId) => {
 			if (history.messages[grandchildId]) {
 				history.messages[grandchildId].parentId = parentMessageId;
 			}
 		});
 
-		// Delete the message and its children
 		[messageId, ...childMessageIds].forEach((id) => {
 			delete history.messages[id];
 		});

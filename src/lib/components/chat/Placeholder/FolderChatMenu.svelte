@@ -77,7 +77,7 @@
 			toast.success($i18n.t('Chat archived.'));
 		}, true);
 
-	const remove = () => run(() => deleteChatById(localStorage.token, chat.id), true);
+	const remove = () => run(() => deleteChatById(localStorage.token, chat.id, false), true);
 
 	const move = (id: string, folderId: string | null) =>
 		run(async () => {
