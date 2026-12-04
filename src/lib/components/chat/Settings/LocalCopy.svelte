@@ -4,6 +4,7 @@
 	import { chatId } from '$lib/stores';
 	import { freshness, later, local } from '$lib/cos';
 	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import UserSettingRow from './UserSettingRow.svelte';
 	import UserSettingSection from './UserSettingSection.svelte';
 
@@ -286,16 +287,20 @@
 			</UserSettingSection>
 		{:else if group === 'cos_personalization'}
 			<UserSettingSection first>
-				{#each ['Custom instructions', 'Memory'] as item (item)}
+				{#each [['Custom instructions', 'Edit'], ['Memory', 'Manage']] as [item, action] (item)}
 					<UserSettingRow label={item}>
-						<button type="button" class={button} disabled title={later}>{later}</button>
+						<Tooltip content={later} className="flex cursor-not-allowed">
+							<button type="button" class="pointer-events-none {button}" disabled>{action}</button>
+						</Tooltip>
 					</UserSettingRow>
 				{/each}
 			</UserSettingSection>
 		{:else if group === 'cos_shared'}
 			<UserSettingSection first>
 				<UserSettingRow label="Shared links">
-					<button type="button" class={button} disabled title={later}>{later}</button>
+					<Tooltip content={later} className="flex cursor-not-allowed">
+						<button type="button" class="pointer-events-none {button}" disabled>Manage</button>
+					</Tooltip>
 				</UserSettingRow>
 			</UserSettingSection>
 		{:else if group === 'cos_cache'}

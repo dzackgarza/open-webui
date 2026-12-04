@@ -219,10 +219,10 @@
 							><svelte:component this={icons[type]} className="size-3.5" />{$i18n.t(
 								labels[type]
 							)}</button
-						>{/each}{#each ['Images', 'Documents'] as name}<button disabled title={later}
-							><span>{$i18n.t(name)}</span><span
-								class="ml-auto text-[0.6875rem] text-base-400 dark:text-base-500">{later}</span
-							></button
+						>{/each}{#each ['Images', 'Documents'] as name}<button
+							aria-disabled="true"
+							title={later}
+							class="cursor-not-allowed opacity-50"><span>{$i18n.t(name)}</span></button
 						>{/each}</DropdownMenu
 				>
 			</div>

@@ -3,6 +3,7 @@
 
 	import { user } from '$lib/stores';
 	import { later } from '$lib/cos';
+	import Tooltip from '$lib/components/common/Tooltip.svelte';
 
 	import { getContext } from 'svelte';
 	import UserSettingRow from './UserSettingRow.svelte';
@@ -32,9 +33,11 @@
 					label={$i18n.t('settings.personal.dataControls.importChats.label')}
 					description={$i18n.t('settings.personal.dataControls.importChats.description')}
 				>
-					<button id={`${labelId}-control`} class={actionButtonClass} disabled type="button">
-						{later}
-					</button>
+					<Tooltip content={later} className="flex cursor-not-allowed">
+						<button id={`${labelId}-control`} class="pointer-events-none {actionButtonClass}" disabled type="button">
+							{$i18n.t('Import')}
+						</button>
+					</Tooltip>
 				</UserSettingRow>
 			{/if}
 
@@ -44,9 +47,11 @@
 					label={$i18n.t('settings.personal.dataControls.exportChats.label')}
 					description={$i18n.t('settings.personal.dataControls.exportChats.description')}
 				>
-					<button id={`${labelId}-control`} class={actionButtonClass} disabled type="button">
-						{later}
-					</button>
+					<Tooltip content={later} className="flex cursor-not-allowed">
+						<button id={`${labelId}-control`} class="pointer-events-none {actionButtonClass}" disabled type="button">
+							{$i18n.t('Export')}
+						</button>
+					</Tooltip>
 				</UserSettingRow>
 			{/if}
 
@@ -55,9 +60,11 @@
 				label={$i18n.t('settings.personal.dataControls.archiveAllChats.label')}
 				description={$i18n.t('settings.personal.dataControls.archiveAllChats.description')}
 			>
-				<button id={`${labelId}-control`} class={actionButtonClass} disabled type="button">
-					{later}
-				</button>
+				<Tooltip content={later} className="flex cursor-not-allowed">
+					<button id={`${labelId}-control`} class="pointer-events-none {actionButtonClass}" disabled type="button">
+						{$i18n.t('settings.personal.dataControls.archiveAll.label')}
+					</button>
+				</Tooltip>
 			</UserSettingRow>
 
 			<UserSettingRow
@@ -65,9 +72,11 @@
 				label={$i18n.t('settings.personal.dataControls.deleteAllChats.label')}
 				description={$i18n.t('settings.personal.dataControls.deleteAllChats.description')}
 			>
-				<button id={`${labelId}-control`} class={actionButtonClass} disabled type="button">
-					{later}
-				</button>
+				<Tooltip content={later} className="flex cursor-not-allowed">
+					<button id={`${labelId}-control`} class="pointer-events-none {actionButtonClass}" disabled type="button">
+						{$i18n.t('Delete All')}
+					</button>
+				</Tooltip>
 			</UserSettingRow>
 		</UserSettingSection>
 
@@ -77,9 +86,11 @@
 				label={$i18n.t('settings.personal.dataControls.manageFiles.label')}
 				description={$i18n.t('settings.personal.dataControls.manageFiles.description')}
 			>
-				<button id={`${labelId}-control`} class={actionButtonClass} disabled type="button">
-					{later}
-				</button>
+				<Tooltip content={later} className="flex cursor-not-allowed">
+					<button id={`${labelId}-control`} class="pointer-events-none {actionButtonClass}" disabled type="button">
+						{$i18n.t('Manage')}
+					</button>
+				</Tooltip>
 			</UserSettingRow>
 		</UserSettingSection>
 	</div>
