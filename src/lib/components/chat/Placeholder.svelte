@@ -40,8 +40,6 @@
 	export let stopResponse: Function;
 
 	export let autoScroll = false;
-	export let callActive = false;
-	export let callEnabled = true;
 
 	export let atSelectedModel: Model | undefined;
 	export let selectedModels: [''];
@@ -103,9 +101,7 @@
 
 	export let dragged = false;
 
-	// Height of the floating folder composer, so lists can scroll clear of it.
 	let composerHeight = 0;
-	// The composer only belongs with the folder's chats, not its notes or automations.
 	let folderSection: 'chats' | 'notes' | 'automations' | 'knowledge' = 'chats';
 
 	let models = [];
@@ -122,16 +118,13 @@
 		$config?.license_metadata?.chat_placeholder_description ||
 		resolveLocalizedModelDescription(selectedModel, $i18n.language);
 
-	// Time-of-day greeting, unless the model (or license) gives the placeholder a description.
 	$: firstName = firstNameOf($user?.name);
 	$: showGreeting = !!firstName && !selectedModelDescription;
 	$: greeting = getGreeting((key, options) => $i18n.t(key, options), firstName);
-	// The model's own suggestions come first, then recent chats, then the default suggestions.
 	$: modelSuggestionPrompts =
 		resolveLocalizedModelPromptSuggestions(atSelectedModel, $i18n.language) ??
 		resolveLocalizedModelPromptSuggestions(models[selectedModelIdx], $i18n.language);
 	$: showRecentChats = !modelSuggestionPrompts?.length && ($recentChats?.length ?? 0) > 0;
-	// Until recent chats first load, show neither rather than flash the defaults.
 	$: waitingForRecentChats = !modelSuggestionPrompts?.length && $recentChats === null;
 	$: selectedSuggestionPrompts =
 		modelSuggestionPrompts ??
@@ -146,7 +139,6 @@
 		refreshRecentChats(localStorage.token);
 	});
 
-	// True when viewing a shared folder the current user doesn't own AND lacks write access
 	$: folderReadOnly =
 		$selectedFolder != null &&
 		$user?.role !== 'admin' &&
@@ -163,8 +155,6 @@
 		{chatId}
 		{onTemporaryChange}
 		bind:machineContext
-		{callActive}
-		{callEnabled}
 		bind:this={messageInput}
 		{history}
 		bind:selectedModels
@@ -215,7 +205,6 @@
 		? 'flex h-full min-h-0 flex-col overflow-hidden'
 		: 'm-auto max-w-[58rem] overflow-x-clip px-1 md:@3xl:px-20 py-24'} text-center"
 >
-	<!-- In a folder, temporary mode shows on the composer alone. -->
 	{#if $temporary && !$selectedFolder}
 		<Tooltip
 			content={$i18n.t("This chat won't appear in history and your messages will not be saved.")}
@@ -244,7 +233,6 @@
 			/>
 
 			{#if !folderReadOnly}
-				<!-- Same mount as the in-chat composer, floating over the list and board. -->
 				<div
 					class="pointer-events-none absolute inset-x-0 bottom-0 bg-linear-to-t from-base-0 from-40% to-transparent pt-8 pb-2 text-left dark:from-base-900 {dragged
 						? 'z-0'
@@ -379,7 +367,6 @@
 				? 'mt-2'
 				: ''}"
 		>
-			<!-- Soft halo, like the denser fade around the in-chat composer, so it doesn't float on a vivid background. -->
 			<div
 				aria-hidden="true"
 				class="pointer-events-none absolute -inset-x-8 -inset-y-3 rounded-[3rem] bg-base-0/40 blur-2xl dark:bg-base-900/40"
@@ -390,7 +377,6 @@
 		</div>
 
 		<div class="mx-auto max-w-2xl mt-3" in:fade={{ duration: 200, delay: 200 }}>
-			<!-- Held at the height of either list, so the centred composer doesn't jump when it arrives. -->
 			<div class="mx-5 min-h-[10.5rem]">
 				{#if !$temporary}
 					<ContinueFolders />

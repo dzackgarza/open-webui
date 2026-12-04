@@ -213,11 +213,6 @@
 		});
 	};
 
-	const gotoAuth = async () => {
-		const currentUrl = `${$page.url.pathname}${$page.url.search}`;
-		await goto(`/auth?redirect=${encodeURIComponent(currentUrl)}`);
-	};
-
 	const chatElements = <T extends HTMLElement = HTMLElement>(selector: string): T[] => {
 		const chat =
 			document.activeElement?.closest('[data-chat]') ??
@@ -245,10 +240,7 @@
 	};
 
 	onMount(async () => {
-		if ($user === undefined || $user === null) {
-			await gotoAuth();
-			return;
-		}
+		if ($user === undefined || $user === null) return;
 		if (!['user', 'admin'].includes($user?.role)) {
 			return;
 		}
@@ -451,10 +443,6 @@
 
 	$: if (loaded && $page.url) {
 		void openSettingsFromUrl();
-	}
-
-	$: if (loaded && ($user === undefined || $user === null)) {
-		void gotoAuth();
 	}
 
 	const checkForVersionUpdates = async () => {

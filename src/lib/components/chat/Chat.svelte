@@ -1835,6 +1835,7 @@
 				? (op.reason ?? 'Unknown error')
 				: op.reason;
 	const showSend = (op: Send | null) => {
+		const shownText = op ? history.messages[`cos-${op.operation}`]?.content : undefined;
 		if (cosShown) {
 			const { user, reply, parent, previous } = cosShown;
 			if (user && history.messages[user]?.cosSent) delete history.messages[user];
@@ -1874,7 +1875,7 @@
 				parentId: user ?? op.parent,
 				childrenIds: [],
 				role: 'assistant',
-				content: op.text,
+				content: shownText ?? op.text,
 				model: 'chatgpt',
 				timestamp: Math.floor(op.at / 1000),
 				done: atRest.includes(op.state),
@@ -1952,6 +1953,10 @@
 		} catch (error) {
 			toast.error(`${error}`);
 		}
+	};
+	const cosSocket = (event: Event) => {
+		const detail = (event as CustomEvent<{ chat_id: string; message_id: string | null }>).detail;
+		void chatEventHandler({ ...detail, message_id: detail.message_id ?? history.currentId }, null);
 	};
 	const cosConfirmed = (event: Event) => {
 		const { chat: id } = (event as CustomEvent<{ chat: string | null }>).detail;
@@ -2460,6 +2465,7 @@
 		window.addEventListener('cos-chat', reloadStored);
 		window.addEventListener('cos-confirmed', cosConfirmed);
 		window.addEventListener('cos-named', cosNamed);
+		window.addEventListener('cos-socket', cosSocket);
 		$socket?.on('events', chatEventHandler);
 		$socket?.on('connect', handleSocketConnect);
 		$socket?.on('disconnect', clearTyping);
@@ -2565,6 +2571,7 @@
 				window.removeEventListener('cos-chat', reloadStored);
 				window.removeEventListener('cos-confirmed', cosConfirmed);
 				window.removeEventListener('cos-named', cosNamed);
+				window.removeEventListener('cos-socket', cosSocket);
 				$socket?.off('events', chatEventHandler);
 				$socket?.off('connect', handleSocketConnect);
 				$socket?.off('disconnect', clearTyping);
@@ -6604,8 +6611,6 @@
 										bind:machineContext
 										{typingUsers}
 										on:typing={(event) => emitTyping(event.detail)}
-										callActive={!!(bridge?.connected || bridge?.connecting)}
-										callEnabled={!isShared}
 										bind:this={messageInput}
 										history={inputHistory}
 										{taskIds}
@@ -6733,8 +6738,6 @@
 										bind:machineContext
 										{typingUsers}
 										on:typing={(event) => emitTyping(event.detail)}
-										callActive={!!(bridge?.connected || bridge?.connecting)}
-										callEnabled={!isShared}
 										bind:this={messageInput}
 										history={inputHistory}
 										{taskIds}
@@ -6815,8 +6818,6 @@
 									chatId={$chatId}
 									{onTemporaryChange}
 									bind:machineContext
-									callActive={!!(bridge?.connected || bridge?.connecting)}
-									callEnabled={!isShared}
 									bind:selectedModelIdx
 									{history}
 									bind:selectedModels

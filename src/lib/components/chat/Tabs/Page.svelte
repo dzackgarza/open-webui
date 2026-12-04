@@ -7,9 +7,7 @@
 	import { type PageContext } from '$lib/utils/page';
 	import { pageTabKey } from './tabs';
 	import Spinner from '$lib/components/common/Spinner.svelte';
-	import Workspace from '$lib/components/workspace/Workspace.svelte';
 	import AutomationsLayout from '$lib/components/automations/AutomationsLayout.svelte';
-	import Playground from '$lib/components/playground/Playground.svelte';
 	import HomeLayout from '$lib/components/home/HomeLayout.svelte';
 
 	export let href: string;
@@ -73,45 +71,15 @@
 		'/automations': () => import('$lib/components/automations/Automations.svelte'),
 		'/automations/:id': () => import('$lib/components/automations/Automation.svelte'),
 		'/calendar': () => import('$lib/components/calendar/Calendar.svelte'),
-		'/workspace': () => import('$lib/components/workspace/WorkspaceRedirect.svelte'),
-		'/workspace/models': () => import('$lib/components/workspace/Models.svelte'),
-		'/workspace/models/create': () => import('$lib/components/workspace/Models/CreateModel.svelte'),
-		'/workspace/models/edit': () => import('$lib/components/workspace/Models/EditModel.svelte'),
-		'/workspace/knowledge': () => import('$lib/components/workspace/Knowledge.svelte'),
-		'/workspace/knowledge/create': () => import('$lib/components/workspace/Knowledge.svelte'),
-		'/workspace/knowledge/:id': () =>
-			import('$lib/components/workspace/Knowledge/KnowledgeBase.svelte'),
-		'/workspace/prompts': () => import('$lib/components/workspace/Prompts.svelte'),
-		'/workspace/prompts/create': () => import('$lib/components/workspace/Prompts.svelte'),
-		'/workspace/prompts/:id': () => import('$lib/components/workspace/Prompts/EditPrompt.svelte'),
-		'/workspace/tools': () => import('$lib/components/workspace/Tools.svelte'),
-		'/workspace/tools/create': () => import('$lib/components/workspace/Tools/CreateTool.svelte'),
-		'/workspace/tools/edit': () => import('$lib/components/workspace/Tools/EditTool.svelte'),
-		'/workspace/skills': () => import('$lib/components/workspace/Skills.svelte'),
-		'/workspace/skills/create': () => import('$lib/components/workspace/Skills/CreateSkill.svelte'),
-		'/workspace/skills/edit': () => import('$lib/components/workspace/Skills/EditSkill.svelte'),
-		'/playground': () => import('$lib/components/playground/Chat.svelte'),
-		'/playground/completions': () => import('$lib/components/playground/Completions.svelte'),
-		'/playground/images': () => import('$lib/components/playground/Images.svelte'),
 		'/home': () => import('$lib/components/home/Home.svelte')
 	};
 	$: path = $url.pathname.replace(/\/$/, '');
 	$: parts = path.split('/');
-	$: id = decodeURIComponent(parts[1] === 'workspace' ? (parts[3] ?? '') : (parts[2] ?? ''));
+	$: id = decodeURIComponent(parts[2] ?? '');
 	$: route =
-		path in pages
-			? path
-			: parts[1] === 'workspace'
-				? `/workspace/${parts[2]}/:id`
-				: `/${parts[1]}/:id${parts[3] === 'encrypted' ? '/encrypted' : ''}`;
+		path in pages ? path : `/${parts[1]}/:id${parts[3] === 'encrypted' ? '/encrypted' : ''}`;
 	$: key = pageTabKey($url);
-	$: props = route.includes(':id')
-		? { id }
-		: parts[1] === 'workspace' &&
-			  parts[3] === 'create' &&
-			  ['knowledge', 'prompts'].includes(parts[2])
-			? { showCreateOnMount: true, createModalCloseHref: `/workspace/${parts[2]}` }
-			: {};
+	$: props = route.includes(':id') ? { id } : {};
 	$: component =
 		key &&
 		pages[route as keyof typeof pages]?.().catch(async (error) => {
@@ -130,12 +98,7 @@
 				($user?.role === 'admin' || $user?.permissions?.features?.calendar))) &&
 		(parts[1] !== 'channels' ||
 			($config?.features?.enable_channels &&
-				($user?.role === 'admin' || ($user?.permissions?.features?.channels ?? true)))) &&
-		(parts[1] !== 'playground' || $user?.role === 'admin') &&
-		(parts[1] !== 'workspace' ||
-			!parts[2] ||
-			(($user?.role === 'admin' || $user?.permissions?.workspace?.[parts[2]]) &&
-				(parts[2] !== 'tools' || $config?.features?.enable_tools)));
+				($user?.role === 'admin' || ($user?.permissions?.features?.channels ?? true))));
 </script>
 
 {#snippet content()}
@@ -154,17 +117,12 @@
 	{/key}
 {/snippet}
 
-<!-- A page keeps files dropped on it (a knowledge base or skill uploads them); the chat composer doesn't. -->
 <!-- svelte-ignore a11y_no_static_element_interactions a11y_click_events_have_key_events -->
 <div class="h-full min-h-0 min-w-0 overflow-auto" data-file-drop-target on:click={followLink}>
 	{#if !allowed}
 		<div class="p-4 text-sm">{$i18n.t('You do not have permission to access this resource.')}</div>
-	{:else if parts[1] === 'workspace'}
-		<Workspace>{@render content()}</Workspace>
 	{:else if parts[1] === 'automations'}
 		<AutomationsLayout>{@render content()}</AutomationsLayout>
-	{:else if parts[1] === 'playground'}
-		<Playground>{@render content()}</Playground>
 	{:else if parts[1] === 'home'}
 		<HomeLayout>{@render content()}</HomeLayout>
 	{:else}

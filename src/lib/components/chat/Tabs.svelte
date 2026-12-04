@@ -110,7 +110,6 @@
 	import Browser from './Tabs/Browser.svelte';
 	import Desktop from './Tabs/Desktop.svelte';
 	import XTerminal from './XTerminal.svelte';
-	import CallPanel from './MessageInput/CallPanel.svelte';
 	import Drawer from '../common/Drawer.svelte';
 	import MobileSwipePanel from '../common/MobileSwipePanel.svelte';
 	import GitBar from './Tabs/GitBar.svelte';
@@ -161,9 +160,6 @@
 	$: canOpenChat = $user?.role === 'admin' || $user?.role === 'user';
 
 	export let codeInterpreterEnabled = false;
-	// Retired layout controls: keep their translations.
-	// $i18n.t('Use full-width tabs')
-	// $i18n.t('Use side tabs')
 	export let fullWidth = false;
 	export let mainChatActive = false;
 	export let mainChatStyle = '';
@@ -176,7 +172,6 @@
 		icon?: string | null;
 		canEdit?: boolean;
 	} | null = null;
-	/** Double-clicking the folder tab renames the folder inline. */
 	export let onRenameFolder: ((folderId: string, name: string) => Promise<void>) | null = null;
 	let isRenamingFolder = false;
 	let folderNameDraft = '';
@@ -197,7 +192,6 @@
 	};
 	$: if (!mainTabFolder) isRenamingFolder = false;
 	$: mainTabTitle = mainTabFolder?.name ?? title;
-	/** What the open tabs belong to: the folder on screen, or the chat. */
 	$: panelChatId = mainTabFolder && $user ? folderSessionId(mainTabFolder.id, $user.id) : chatId;
 	export let getEmbeddedDraft: (
 		text?: string,
@@ -216,7 +210,6 @@
 	}
 	export let mainChatHref = '/';
 	export let tabTitleEditor: import('svelte').Snippet | undefined = undefined;
-	/** Double-clicking the main chat tab renames the chat. */
 	export let onRenameMainTab: (() => void) | null = null;
 	export let tabActions: import('svelte').Snippet | undefined = undefined;
 	export let tabBarActions: import('svelte').Snippet | undefined = undefined;
@@ -232,7 +225,6 @@
 	const toPaneStyle = (rect: GroupRect, header = 0) =>
 		`position:absolute;left:${rect.left * 100}%;top:calc(100% * ${rect.top} + ${header}px * var(--app-text-scale, 1));width:${rect.width * 100}%;height:calc(100% * ${rect.height} - ${header}px * var(--app-text-scale, 1));`;
 	const focusGroup = (id: string, event?: Event) => {
-		// Tab clicks activate their own group.
 		if (event?.target instanceof Element && event.target.closest('[data-panel-tab]')) return;
 		const group = tabs.groups.find((group) => group.id === id);
 		if (group?.activeId && tabs.activeGroupId !== id) tabs = activateTab(tabs, group.activeId);
@@ -247,23 +239,13 @@
 	let chatTitleEditors: Record<string, import('svelte').Snippet | undefined> = {};
 	let chatTabActions: Record<string, import('svelte').Snippet | undefined> = {};
 	let chatStreamingStates: Record<string, boolean> = {};
-	// Each chat writes its artifacts here; its artifacts tab reads them.
 	const chatArtifacts: Record<string, Writable<{ type: string; content: string }[]>> = {};
 	const getChatArtifacts = (id: string) => (chatArtifacts[id] ??= writable([]));
 	const getArtifactsStore = (sourceTabId = mainChatTabId) =>
 		sourceTabId === mainChatTabId ? mainArtifacts : getChatArtifacts(sourceTabId);
-	// The code block each artifacts tab was last asked to show.
 	let artifactSelections: Record<string, { code: string }> = {};
 	let queuedArtifactCode: { code?: string } | null = null;
 	type ChatViewEntry = ReturnType<typeof chatViewEntry>;
-	/**
-	 * Where the tab layout of the current chat stands.
-	 * - idle: nothing is shown (before the first load, after a chat switch or sign-out)
-	 * - loading / loadFailed: the layout saved for `chatId` is being read, or could not be
-	 * - ready: the layout of `chatId` is shown; `error` reports a failed save
-	 * - carrying: a new chat kept the open pages and waits for `chatId` to move off `fromChatId`
-	 * - attaching / attachFailed: an unsaved layout is being moved to the chat `chatId`
-	 */
 	type ViewState =
 		| { status: 'idle' }
 		| { status: 'loading'; entry: ChatViewEntry; chatId: string | null }
@@ -273,7 +255,6 @@
 		| { status: 'attaching'; entry: ChatViewEntry; chatId: string; done: Promise<void> }
 		| { status: 'attachFailed'; entry: ChatViewEntry; chatId: string; error: string };
 	let viewState: ViewState = { status: 'idle' };
-	// Read-only projections of `viewState`; only setView writes them.
 	let viewEntry: ChatViewEntry | null = null;
 	let viewReady = false;
 	let viewError = '';
@@ -327,7 +308,6 @@
 		chatTabActions = {};
 		queuedArtifactCode = null;
 	}
-	/** Starts a new chat that keeps the open pages; everything else stays with the chat being left. */
 	export function carryPagesToNewChat() {
 		if (!viewReady || !$user?.id) return resetForChatSwitch();
 		leaveChatView();
@@ -406,7 +386,6 @@
 		if (!$user?.id) return;
 		captureView();
 		if (viewEntry) void flushChatView(viewEntry);
-		// A chat shows while its layout loads. A folder opens as it was left, so it waits.
 		tabs = isFolderSessionId(id)
 			? createTabsState()
 			: setMainChatTab(createTabsState(), true, mainTabTitle);
@@ -421,13 +400,10 @@
 		try {
 			await loadChatView(entry);
 			if (viewState !== loading) return;
-			// The chat restores its machine and directory together; layouts must not override them.
 			entry.state.selectedMachineId = $selectedMachineId;
 			let panels = setMainChatTab(entry.state.panels, true, mainTabTitle);
 			const mainGroup = panels.groups.find((group) => group.tabIds.includes(mainChatTabId));
 			const activeIds = [panels.activeId, mainGroup?.activeId];
-			// Opening a chat shows that chat, not the page or other chat it was left on. A folder opens
-			// as it was left; opening it again from inside shows the folder itself.
 			if (isFolderSessionId(id)) {
 				if (id === lastFolderView && !pendingPageTab) panels = activateTab(panels, mainChatTabId);
 			} else if (
@@ -459,10 +435,8 @@
 				setView({ status: 'loadFailed', entry, chatId: id, error: String(error) });
 		}
 	}
-	/** Keeps the layout in step with the chat: carry it over, attach it to the new chat id, or load. */
 	function followChat(current: ViewState, id: string | null) {
 		if (current.status === 'idle') return void restoreChatView(id);
-		// A folder keeps its own tabs; nothing is carried into it.
 		if (isFolderSessionId(id) && current.entry.chatId !== id) return void restoreChatView(id);
 		if (current.status === 'carrying') {
 			if (id === current.fromChatId) return;
@@ -478,7 +452,6 @@
 	}
 	const persistPanels = (nextTabs: typeof tabs, machineId: string | null, ready: boolean) => {
 		if (!ready || !viewEntry || chatLoading || viewEntry.promoting) return;
-		// The Files tab follows the machine picked for the chat and starts over there.
 		if (machineId && machineId !== viewEntry.state.selectedMachineId) {
 			const moved = nextTabs.tabs.filter(
 				(tab) => tab.kind === 'files' && tab.machineId !== machineId
@@ -521,7 +494,6 @@
 	}
 	const forgetDraftsForUnreachableMachines = (..._connections: unknown[]) => {
 		captureView();
-		// A returning component must read disk before restoring its cached draft.
 		for (const tab of tabs.tabs) {
 			if (tab.machineId && !isMachineReachable(tab.machineId)) delete dirtyFiles[tab.id];
 		}
@@ -536,7 +508,6 @@
 			$machines ?? [],
 			localStorage.token ?? '',
 			tab.target?.context ?? {
-				// A session that came along with a chat stays under that chat.
 				chatId: (tab.kind !== 'chat' && tab.chatId) || panelChatId,
 				modelId: modelId ?? null
 			}
@@ -565,16 +536,13 @@
 			`${kind === 'terminal' ? '/api/terminals' : '/browser/sessions'}/${encodeURIComponent(sessionId)}`,
 			{ method: 'DELETE' }
 		);
-	/** Points a tab at the chat model's instance, on machines with an instance per model. */
 	const updateTabTarget = async (chatView: ChatViewEntry, id: string) => {
-		// A session that is still starting can only be stopped once it has started.
 		await chatView.pending.get(id);
 		if (chatView !== viewEntry || !modelId) return;
 		const tab = chatView.state.panels.tabs.find((tab) => tab.id === id);
 		const previousTarget = tab?.target;
 		if (!tab || !previousTarget?.context.modelId || previousTarget.context.modelId === modelId)
 			return;
-		// Unsaved edits stay on the instance their file was opened from.
 		if (dirtyFiles[id] ?? chatView.drafts.get(id)?.dirty) return;
 		const nextTab = {
 			...tab,
@@ -639,7 +607,6 @@
 	let releasePanel: (target: HTMLElement) => void = () => {};
 	const preservePanel = (target: HTMLElement) => ({ destroy: () => releasePanel(target) });
 
-	// Move a single mounted panel between desktop, mobile, and its hidden parking spot.
 	const placePanel = (node: HTMLElement, target: HTMLElement | null) => {
 		const home = node.parentElement!;
 		const move = (destination: HTMLElement | null) => {
@@ -659,7 +626,6 @@
 				move(null);
 				return;
 			}
-			// Wait until the drawer has attached its destination to the document.
 			void tick().then(() => {
 				if (panelVisible && panelTarget === destination && destination.isConnected)
 					move(destination);
@@ -700,7 +666,6 @@
 			? tabs.tabs.find((tab) => tab.id === tabs.history.at(-1))
 			: activeTab;
 	$: activeFileContext = (contextTab && fileContexts[contextTab.id]) ?? contextTab?.context ?? null;
-	/** The folder the active file panel shows on `machineId`, if it shows one there. */
 	export const getCurrentDirectory = (machineId: string | null) =>
 		activeFileContext?.machineId === machineId ? activeFileContext.currentDirectory : undefined;
 	$: if (activeTabId && panelTarget) {
@@ -788,7 +753,6 @@
 				(tab.kind === 'chat' && tab.chatId && url.pathname === `/c/${tab.chatId}`) ||
 				(url.pathname === '/workspace' && tab.href?.startsWith('/workspace/'))
 		);
-	// A folder's tabs are not there yet while the chat being left is still shown.
 	const isPanelViewReady = (id: string | null, entry: ChatViewEntry | null) =>
 		!isFolderSessionId(id) || entry?.chatId === id;
 	export const openPageTab = (request: { href: string; label: string; inSplit?: boolean }) => {
@@ -813,7 +777,6 @@
 				void navigatePageTab(existing.id, request.href);
 		} else openPanel(createPageTab(request), request.inSplit);
 	};
-	/** Brings the live shells and browsers of a chat into its folder's tabs. */
 	export const joinChatSessions = async (id: string) => {
 		const saved = await getChatView(id).catch(() => null);
 		const entry = viewEntry;
@@ -858,7 +821,6 @@
 	$: if (viewReady && pendingPageTab && isPanelViewReady(panelChatId, viewEntry)) {
 		const request = pendingPageTab;
 		pendingPageTab = null;
-		// Once the restored tabs are in place, so they cannot overwrite the choice.
 		void tick().then(() => openPageTab(request));
 	}
 	$: if (viewReady && chatId) {
@@ -964,11 +926,9 @@
 				activeFileContext?.machineId === selectedConnection.selector ? activeFileContext : undefined
 		});
 	};
-	/** Opens the artifacts tab of the chat in `sourceTabId` beside that chat. */
 	export const openArtifacts = (code?: string, sourceTabId = mainChatTabId, inSplit = true) => {
 		if (!$visibleControls['chat.artifacts']) return;
 		if (sourceTabId === mainChatTabId && !viewReady) {
-			// the chat's messages can render before its tabs are restored
 			queuedArtifactCode = { code };
 			return;
 		}
@@ -1039,15 +999,12 @@
 	const openPreview = () => {
 		const sourceTabId = embedSourceTab?.id;
 		const sourceGroup = tabs.groups.find((group) => group.tabIds.some((id) => id === sourceTabId));
-		// Each cited source has its own tab; citing it again shows the new passages there.
 		const id = `preview:${$embed.file?.id ?? $embed.key ?? $embed.url}`;
 		tabs = {
 			...tabs,
 			tabs: tabs.tabs.map((tab) => (tab.id === id ? { ...tab, embed: $embed } : tab))
 		};
-		// A source cited in the main chat opens beside it, so the answer stays readable.
 		openPanel({ id, kind: 'preview', label: $i18n.t('Preview'), embed: $embed }, !sourceGroup);
-		// A source cited in a chat tab opens in that tab's group, so the main chat stays in view.
 		if (sourceGroup) tabs = moveTabToGroup(tabs, id, sourceGroup.id);
 	};
 
@@ -1206,7 +1163,6 @@
 			showTabs.set(true);
 		};
 		if (internalId) {
-			// Let Sortable restore its source DOM before changing the keyed tab groups.
 			isTabDropHandled = true;
 			pendingTabDrop = applyDrop;
 		} else {
@@ -1337,7 +1293,6 @@
 			if (
 				target &&
 				tab.kind === 'terminal' &&
-				// An exited or expired shell has nothing left to stop.
 				!(chatView === viewEntry && sessionFailures[id]?.status === 404) &&
 				!(await new Promise<boolean>((resolve) => {
 					stopTerminalChoice = resolve;
@@ -1356,7 +1311,6 @@
 			chatView.drafts.delete(id);
 			const previousPanels = chatView.state.panels;
 			let closedPanels = removeTab(previousPanels, id);
-			// a chat's artifacts have nothing to show once the chat is gone
 			if (tab.kind === 'chat') closedPanels = removeTab(closedPanels, `artifacts:${id}`);
 			changeChatView(chatView, { ...chatView.state, panels: closedPanels });
 			if (chatView === viewEntry) {
@@ -1434,7 +1388,6 @@
 			delay: 200,
 			delayOnTouchOnly: true,
 			touchStartThreshold: 5,
-			// Touch events let Sortable cancel scrolling after the hold without disabling quick swipes.
 			supportPointer: false,
 			fallbackOnBody: true,
 			ghostClass: 'opacity-40',
@@ -1466,7 +1419,6 @@
 				const order = Array.from(from.querySelectorAll<HTMLElement>('[data-panel-tab]'))
 					.map((tab) => tab.dataset.panelTab!)
 					.filter((tabId) => group?.tabIds.includes(tabId));
-				// Restore the DOM before Svelte reconciles its keyed tabs.
 				from.insertBefore(item, nextSibling?.parentNode === from ? nextSibling : null);
 				if (touchTarget) {
 					tabs = touchTarget.edge
@@ -1476,7 +1428,6 @@
 				const drop = pendingTabDrop;
 				pendingTabDrop = null;
 				drop?.();
-				// Consume Sortable's fallback click suppression so it cannot swallow the next tap.
 				if (isTouchDrag) document.documentElement.dispatchEvent(new MouseEvent('click'));
 				draggedTabId = '';
 				isDragging = false;
@@ -1563,7 +1514,6 @@
 			);
 			if (version === commentCountRequestId) commentCount = result.total;
 		} catch {
-			/* The comments panel handles access errors when opened. */
 		}
 	};
 	$: if (showCommentsTab && $showTabs && chatId) loadCommentCount(chatId);
@@ -1582,10 +1532,8 @@
 					...commentAnchor
 				}
 			: null;
-	// A chat's artifacts or Overview tab names the chat it belongs to.
 	$: tabLabel = (tab: Tab) => {
 		if (tab.kind === 'terminal') return terminalTitles[tab.sessionId ?? ''] || tab.label;
-		// A cited file or web page names its own tab.
 		if (tab.kind === 'preview') return tab.embed?.title || tab.label;
 		const source =
 			(tab.kind === 'artifacts' || tab.kind === 'overview') &&
@@ -1596,7 +1544,6 @@
 		return source ? `${tab.label} · ${source.label}` : tab.label;
 	};
 	$: showArtifactsTab = $mainArtifacts.length > 0 && $visibleControls['chat.artifacts'];
-	// A temporary side chat tab keeps no chat id; a citation clicked there comes from the active tab.
 	$: embedSourceTab =
 		$embed?.chatId && $embed.chatId !== chatId
 			? (tabs.tabs.find((tab) => tab.kind === 'chat' && tab.chatId === $embed.chatId) ??
@@ -1718,7 +1665,6 @@
 				break;
 		}
 		if (!action) return;
-		// Handle before editors and terminals consume the chord, but after modal recording.
 		event.preventDefault();
 		event.stopPropagation();
 		action();
@@ -1736,7 +1682,6 @@
 					modelId: modelId ?? null
 				})
 			: null;
-	// Machines this chat can use, offered when terminal tabs are opened before one is selected.
 	let availableMachines: MachineOption[] = [];
 	$: availableMachines = $config?.features?.enable_tool_servers
 		? [
@@ -1780,7 +1725,6 @@
 				supportsBrowser = result.features?.browser === true;
 			}
 		} catch {
-			/* Files remain available when interactive terminals are disabled. */
 		}
 	};
 	$: {
@@ -1839,10 +1783,6 @@
 		openPreview();
 		showEmbeds.set(false);
 	}
-	$: if (viewReady && $voiceCall) openFeatureTab('voice');
-	$: if (viewReady && !$voiceCall && tabs.tabs.some((tab) => tab.kind === 'voice'))
-		closeTab('voice');
-	$: if (viewReady && $showTabs === 'voice') openFeatureTab('voice');
 	$: if (viewReady && $showFileNav) {
 		const request = $showFileNav;
 		showFileNav.set(null);
@@ -1860,9 +1800,7 @@
 
 	beforeNavigate(({ from, to, cancel, willUnload }) => {
 		if (from?.url.pathname === to?.url.pathname) {
-			// The router stays on the main chat while other tabs are in front; going there uncovers it.
 			if (to && location.pathname !== to.url.pathname) {
-				// A folder's chats are tabs, opened again by the route.
 				if (!mainTabFolder || !to.url.pathname.startsWith('/c/')) focusMainChat();
 				if (!isLargeScreen) showTabs.set(false);
 			}
@@ -1936,7 +1874,6 @@
 		activeTab?.kind === 'chat' && activeTab.id !== mainChatTabId ? (activeTab.chatId ?? null) : null
 	);
 	onDestroy(() => activeChatTabId.set(null));
-	// Tab-opening handlers mutate tabs indirectly, so derive visibility and placement after them.
 	$: renderedTabs = fullWidth ? tabs : setMainChatTab(tabs, false);
 	$: layoutRects = fullWidth
 		? getLayoutRects(renderedTabs.layout)
@@ -1952,7 +1889,6 @@
 			.filter((group) => fullWidth || group.id === renderedTabs.activeGroupId)
 			.map((group) => group.activeId)
 	);
-	// A folder remembers many chats; each loads when it is first looked at.
 	let seenTabIds = new Set<string>();
 	$: if ([...visibleTabIds].some((id) => !seenTabIds.has(id)))
 		seenTabIds = new Set([...seenTabIds, ...visibleTabIds]);
@@ -1972,16 +1908,13 @@
 		if (href) {
 			const url = new URL(href, location.origin);
 			if (active?.id === mainChatTabId && !isSavedChatId(chatId)) {
-				// delete() re-encodes the other parameters even when it removes nothing.
 				if ($temporaryChat !== ($settings?.temporaryChatByDefault ?? false))
 					url.searchParams.set('temporary-chat', String($temporaryChat));
 				else if (url.searchParams.has('temporary-chat')) url.searchParams.delete('temporary-chat');
 			} else if (active?.id === mainChatTabId && url.pathname === get(page).url.pathname) {
-				// Keep the query, such as ?message=, so a reload lands there again.
 				url.search = get(page).url.search;
 			}
 			if (url.origin === location.origin && url.href !== location.href) {
-				// Reflect selection without routing through SvelteKit and remounting the workspace.
 				window.history.replaceState(window.history.state, '', url);
 			}
 		}
@@ -2240,18 +2173,6 @@
 							if (label && tabs.tabs.find((item) => item.id === tab.id)?.label !== label)
 								updateViewTab(chatView, tab.id, { label });
 						}}
-					/>
-				{:else if tab.kind === 'voice' && bridge}
-					<CallPanel
-						{bridge}
-						bind:callMode
-						bind:files
-						{submitPrompt}
-						{stopResponse}
-						{modelId}
-						chatId={chatId ?? ''}
-						{eventTarget}
-						on:close={() => closeTab(tab.id)}
 					/>
 				{:else if tab.kind === 'preview'}
 					{#if tab.embed?.file?.knowledgeId}
@@ -2533,7 +2454,6 @@
 				{/if}
 			</div>
 		{/each}
-		<!-- The mobile drawer hides the main chat tab, so count what it actually shows. -->
 		{#if viewReady && !chatLoading && !viewError && !renderedTabs.tabs.length && (canOpenNewTab || !isLargeScreen)}<div
 				class="flex h-full items-center justify-center p-3 text-center text-xs text-base-500 dark:text-base-400"
 			>
@@ -2824,7 +2744,6 @@
 		{/if}
 	</MobileSwipePanel>
 {:else if fullWidth}
-	<!-- Keep the mounted panel in the main chat's layout container. -->
 	<div use:preservePanel bind:this={panelTarget} class="contents"></div>
 {/if}
 

@@ -115,7 +115,6 @@
 	import Mic from '../icons/Mic.svelte';
 
 	import InputVariablesModal from './MessageInput/InputVariablesModal.svelte';
-	import Voice from '../icons/Voice.svelte';
 	import Terminal from '../icons/Terminal.svelte';
 	import IntegrationsMenu from './MessageInput/IntegrationsMenu.svelte';
 	import MachineMenu from './MessageInput/MachineMenu.svelte';
@@ -185,8 +184,6 @@
 	export let embedded = false;
 	export let autofocus = true;
 	export let onRecordedAudio: ((file: File) => unknown) | null = null;
-	export let callActive = false;
-	export let callEnabled = true;
 
 	export let autoScroll = false;
 	export let generating = false;
@@ -952,14 +949,6 @@
 		selectedModelIds.length === codeInterpreterCapableModels.length &&
 		$config?.features?.enable_code_interpreter &&
 		($_user.role === 'admin' || $_user?.permissions?.features?.code_interpreter);
-
-	let showCallButton = false;
-	$: showCallButton =
-		($_user?.role === 'admin' || ($_user?.permissions?.chat?.call ?? true)) &&
-		(callActive ||
-			$config?.audio?.realtime?.enabled ||
-			($config?.audio?.stt?.engine !== 'web' &&
-				($_user?.role === 'admin' || ($_user?.permissions?.chat?.stt ?? true))));
 
 	$: if (webSearchCapableModels.length < selectedModelIds.length) webSearchEnabled = false;
 	$: if (imageGenerationCapableModels.length < selectedModelIds.length)
@@ -2924,52 +2913,36 @@
 											{/if}
 										{/if}
 
-										{#if callEnabled && !embedded && prompt === '' && files.length === 0 && showCallButton}
-											<div class=" flex items-center">
-												<Tooltip content={`${$i18n.t('Voice mode')}: ${later}`}>
-													<button
-														class=" bg-base-1000 text-base-0 hover:bg-base-900 dark:bg-base-0 dark:text-base-1000 dark:hover:bg-base-100 transition rounded-full p-[0.3125rem] self-center"
-														class:call-active={callActive}
-														type="button"
-														disabled
-														aria-label={`${$i18n.t('Voice mode')}: ${later}`}
+										<div class=" flex items-center">
+											<Tooltip content={$sendReason ?? $i18n.t('Send message')}>
+												<button
+													id={inputId === 'chat-input'
+														? 'send-message-button'
+														: `${inputId}-send-message-button`}
+													aria-label={$sendReason
+														? `${$i18n.t('Send message')}: ${$sendReason}`
+														: $i18n.t('Send message')}
+													class="{!(prompt === '' && files.length === 0) && !$sendReason
+														? 'bg-base-1000 text-base-0 hover:bg-base-900 dark:bg-base-0 dark:text-base-1000 dark:hover:bg-base-100 '
+														: 'text-base-0 bg-base-200 dark:text-base-900 dark:bg-base-700 disabled cursor-not-allowed'} transition rounded-full p-[0.3125rem] self-center"
+													type="submit"
+													disabled={(prompt === '' && files.length === 0) || !!$sendReason}
+												>
+													<svg
+														xmlns="http://www.w3.org/2000/svg"
+														viewBox="0 0 16 16"
+														fill="currentColor"
+														class="size-5"
 													>
-														<Voice className="size-5" strokeWidth="2.5" />
-													</button>
-												</Tooltip>
-											</div>
-										{:else}
-											<div class=" flex items-center">
-												<Tooltip content={$sendReason ?? $i18n.t('Send message')}>
-													<button
-														id={inputId === 'chat-input'
-															? 'send-message-button'
-															: `${inputId}-send-message-button`}
-														aria-label={$sendReason
-															? `${$i18n.t('Send message')}: ${$sendReason}`
-															: $i18n.t('Send message')}
-														class="{!(prompt === '' && files.length === 0) && !$sendReason
-															? 'bg-base-1000 text-base-0 hover:bg-base-900 dark:bg-base-0 dark:text-base-1000 dark:hover:bg-base-100 '
-															: 'text-base-0 bg-base-200 dark:text-base-900 dark:bg-base-700 disabled cursor-not-allowed'} transition rounded-full p-[0.3125rem] self-center"
-														type="submit"
-														disabled={(prompt === '' && files.length === 0) || !!$sendReason}
-													>
-														<svg
-															xmlns="http://www.w3.org/2000/svg"
-															viewBox="0 0 16 16"
-															fill="currentColor"
-															class="size-5"
-														>
-															<path
-																fill-rule="evenodd"
-																d="M8 14a.75.75 0 0 1-.75-.75V4.56L4.03 7.78a.75.75 0 0 1-1.06-1.06l4.5-4.5a.75.75 0 0 1 1.06 0l4.5 4.5a.75.75 0 0 1-1.06 1.06L8.75 4.56v8.69A.75.75 0 0 1 8 14Z"
-																clip-rule="evenodd"
-															/>
-														</svg>
-													</button>
-												</Tooltip>
-											</div>
-										{/if}
+														<path
+															fill-rule="evenodd"
+															d="M8 14a.75.75 0 0 1-.75-.75V4.56L4.03 7.78a.75.75 0 0 1-1.06-1.06l4.5-4.5a.75.75 0 0 1 1.06 0l4.5 4.5a.75.75 0 0 1-1.06 1.06L8.75 4.56v8.69A.75.75 0 0 1 8 14Z"
+															clip-rule="evenodd"
+														/>
+													</svg>
+												</button>
+											</Tooltip>
+										</div>
 									{/if}
 								</div>
 							</div>

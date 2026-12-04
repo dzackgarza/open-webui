@@ -22,7 +22,6 @@
 	export let user;
 
 	export let setInputText: Function = () => {};
-	export let gotoMessage;
 	export let showPreviousMessage;
 	export let showNextMessage;
 	export let updateChat;
@@ -85,7 +84,8 @@
 				class="mb-3 border-t border-dashed border-base-300 pt-1 text-xs text-base-500 dark:border-base-700 dark:text-base-400"
 				role="note"
 			>
-				Messages before this point are not in the local copy. Refresh reads the whole chat from ChatGPT.
+				Messages before this point are not in the local copy. Refresh reads the whole chat from
+				ChatGPT.
 			</p>
 		{/if}
 		{#if history.messages[messageId].role === 'user'}
@@ -100,7 +100,6 @@
 					: (Object.values(history.messages)
 							.filter((message) => message.parentId === null)
 							.map((message) => message.id) ?? [])}
-				{gotoMessage}
 				{showPreviousMessage}
 				{showNextMessage}
 				{editMessage}
@@ -121,7 +120,6 @@
 				isLastMessage={messageId === history.currentId}
 				siblings={history.messages[history.messages[messageId].parentId]?.childrenIds ?? []}
 				{setInputText}
-				{gotoMessage}
 				{showPreviousMessage}
 				{showNextMessage}
 				{updateChat}

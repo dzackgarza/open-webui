@@ -23,9 +23,7 @@ export type Tab = {
 	initialPrompt?: string;
 	chatId?: string;
 	chatNumber?: number;
-	/** Set only when a new conversation explicitly inherits another chat's context. */
 	parentChatId?: string;
-	/** For an artifacts or Overview tab: the tab of the chat it shows. */
 	sourceTabId?: string;
 	machineId?: string;
 	terminalNumber?: number;
@@ -38,7 +36,6 @@ export type Tab = {
 	target?: MachineTarget;
 	browserBaseUrl?: string;
 	context?: MachineContext | null;
-	/** For a preview tab: the cited source it shows. */
 	embed?: any;
 };
 export type TabGroup = { id: string; tabIds: string[]; activeId: string };
@@ -83,7 +80,6 @@ export const createTabsState = (): TabsState => ({
 });
 export const mainChatTabId = 'main-chat';
 
-/** Read layouts saved before all conversation tabs used kind: 'chat'. */
 export function normalizeChatTab(
 	tab: Omit<Tab, 'kind'> & {
 		kind: TabKind | 'side';
@@ -179,7 +175,6 @@ export function openTab(state: TabsState, tab: Tab): TabsState {
 	);
 }
 
-/** Opens `tab` in a group beside the one holding `besideId`, so both stay in view. */
 export function openTabInSplit(state: TabsState, tab: Tab, besideId = mainChatTabId): TabsState {
 	const besideGroup = state.groups.find((group) => group.tabIds.includes(besideId));
 	if (!besideGroup) return openTab(state, tab);
@@ -307,7 +302,6 @@ export function resizeSplit(layout: TabLayout, id: string, ratio: number): TabLa
 	};
 }
 
-// Flat positions keep every tab view mounted when the split tree changes.
 export function getLayoutRects(layout: TabLayout) {
 	const groups: Record<string, GroupRect> = {};
 	const dividers: SplitDivider[] = [];
@@ -340,11 +334,9 @@ export function getLayoutRects(layout: TabLayout) {
 export const fileTabId = (machineId: string, path: string) =>
 	JSON.stringify(['file', machineId, path]);
 
-// Queries selecting an editor resource identify a tab; view queries stay within it.
 export function pageTabKey(url: URL): string | null {
-	if (url.pathname.startsWith('/workspace/functions')) return null;
 	if (
-		!/^\/(?:$|c\/|channels\/|notes(?:\/|$)|automations(?:\/|$)|calendar(?:\/|$)|workspace(?:\/|$)|playground(?:\/|$)|home(?:\/|$))/.test(
+		!/^\/(?:$|c\/|channels\/|notes(?:\/|$)|automations(?:\/|$)|calendar(?:\/|$)|home(?:\/|$))/.test(
 			url.pathname
 		)
 	)

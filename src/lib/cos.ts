@@ -1,6 +1,6 @@
 import { derived, get, readable, writable } from 'svelte/store';
 import { v4 as uuidv4 } from 'uuid';
-import { chatId as openChat } from '$lib/stores';
+import { chatId as openChat, chatTitle } from '$lib/stores';
 import { setTheme } from '$lib/utils/theme';
 
 type Summary = {
@@ -412,12 +412,18 @@ export const freshness = writable<
 	Record<string, { state: string; readAt: string | null; serverRunning: boolean }>
 >({});
 const waiting = new Map<string, (state: string) => void>();
-const events = new EventSource(`/api/events?key=${nonce}`);
-events.onopen = () => {
-	link.set('connected');
-	void readUpstream();
-	void readSends(null);
+const toChat = (chat: string, message: string | null, data: { type: string; data: unknown }) =>
+	window.dispatchEvent(
+		new CustomEvent('cos-socket', { detail: { chat_id: chat, message_id: message, data } })
+	);
+const titleOfOpenChat = async () => {
+	const id = get(openChat);
+	if (!id) return;
+	const { title } = await local(`/api/status?id=${id}`);
+	if (title && title !== get(chatTitle)) toChat(id, null, { type: 'chat:title', data: title });
 };
+const events = new EventSource(`/api/events?key=${nonce}`);
+events.onopen = () => link.set('connected');
 events.onerror = () => link.set('lost');
 events.onmessage = ({ data }) => {
 	const event = JSON.parse(data);
@@ -425,8 +431,14 @@ events.onmessage = ({ data }) => {
 		waiting.get(event.id)?.(event.state);
 		window.dispatchEvent(new CustomEvent('cos-chat', { detail: event }));
 	}
-	if (event.kind === 'list' || event.kind === 'snapshot')
+	if (event.kind === 'snapshot') {
+		void readUpstream();
+		void readSends(null);
+	}
+	if (event.kind === 'list' || event.kind === 'snapshot') {
 		window.dispatchEvent(new Event('cos-list'));
+		void titleOfOpenChat();
+	}
 	if (event.kind === 'upstream') void readUpstream();
 	if (event.kind === 'operation') {
 		const { kind: _, ...fields } = event;
@@ -434,6 +446,15 @@ events.onmessage = ({ data }) => {
 		if (event.chat && known && !known.chat)
 			window.dispatchEvent(new CustomEvent('cos-named', { detail: event }));
 		learn({ ...fields, chat: event.chat ?? known?.chat ?? null });
+		const before = known?.text ?? '';
+		if (event.text !== before)
+			toChat(
+				event.chat ?? known?.chat ?? '',
+				`cos-${event.operation}`,
+				event.text.startsWith(before)
+					? { type: 'chat:message:delta', data: { content: event.text.slice(before.length) } }
+					: { type: 'chat:message', data: { content: event.text } }
+			);
 		if (!known?.sent) void readSends(event.chat);
 		if (event.state === 'terminalConfirmed' && known?.state !== 'terminalConfirmed') {
 			if (
@@ -641,7 +662,6 @@ const routes: [string, RegExp, Answer][] = [
 			features: { auth: false, enable_folders: true }
 		})
 	],
-	['POST', /^\/api\/v1\/auths\/signin$/, () => user],
 	['GET', /^\/api\/v1\/auths\/$/, () => user],
 	['GET', /^\/api\/models$/, () => ({ data: [model] })],
 	['GET', /^\/api\/usage$/, () => ({})],
@@ -856,6 +876,7 @@ const routes: [string, RegExp, Answer][] = [
 	]
 ];
 
+localStorage.token = user.token;
 window.fetch = async (input, init) => {
 	const url = new URL(input instanceof Request ? input.url : input, location.href);
 	for (const [method, pattern, answer] of routes) {

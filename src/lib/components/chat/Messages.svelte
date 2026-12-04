@@ -216,38 +216,6 @@
 		}
 	};
 
-	const gotoMessage = async (message, idx) => {
-		let siblings;
-		if (message.parentId !== null) {
-			siblings = history.messages[message.parentId].childrenIds;
-		} else {
-			siblings = Object.values(history.messages)
-				.filter((msg) => msg.parentId === null)
-				.map((msg) => msg.id);
-		}
-
-		idx = Math.max(0, Math.min(idx, siblings.length - 1));
-
-		let messageId = siblings[idx];
-
-		if (message.id !== messageId) {
-			history.currentId = getDeepestChildId(history, messageId);
-		}
-
-		await tick();
-
-		if ($settings?.scrollOnBranchChange ?? true) {
-			const element = getMessagesContainer();
-			autoScroll = element
-				? element.scrollHeight - element.scrollTop <= element.clientHeight + 50
-				: false;
-
-			setTimeout(() => {
-				scrollToBottom();
-			}, 100);
-		}
-	};
-
 	type Sibling = { id: string; parentId: string };
 	const chooseSibling = async (message: Sibling, step: number) => {
 		const all = (history as { messages: Record<string, { childrenIds: string[] }> }).messages;
@@ -457,7 +425,6 @@
 									idx={messageIdx}
 									{user}
 									{setInputText}
-									{gotoMessage}
 									{showPreviousMessage}
 									{showNextMessage}
 									{updateChat}

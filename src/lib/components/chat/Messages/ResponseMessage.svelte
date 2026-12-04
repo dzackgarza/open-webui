@@ -180,7 +180,6 @@
 	export let siblings;
 
 	export let setInputText: Function = () => {};
-	export let gotoMessage: Function = () => {};
 	export let showPreviousMessage: Function;
 	export let showNextMessage: Function;
 

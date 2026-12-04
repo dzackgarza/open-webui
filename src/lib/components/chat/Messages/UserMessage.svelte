@@ -47,7 +47,6 @@
 
 	export let siblings;
 
-	export let gotoMessage: Function;
 	export let showPreviousMessage: Function;
 	export let showNextMessage: Function;
 
