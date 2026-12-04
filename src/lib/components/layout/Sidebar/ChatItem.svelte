@@ -13,7 +13,8 @@
 		archiveChatById,
 		deleteChatById,
 		toggleChatPinnedStatusById,
-		updateChatById
+		updateChatById,
+		updateChatFolderIdById
 	} from '$lib/apis/chats';
 	import {
 		activeChatTabId,
@@ -288,6 +289,18 @@
 		}
 	};
 
+	const moveChatHandler = async (id: string, project: string | null) => {
+		try {
+			await updateChatFolderIdById(localStorage.token, id, project ?? undefined);
+			await refreshAfterChange(project);
+			toast.success(
+				project ? $i18n.t('Chat moved successfully') : $i18n.t('Chat removed from the project.')
+			);
+		} catch (error) {
+			toast.error(`${error}`);
+		}
+	};
+
 	let itemElement: HTMLDivElement;
 
 	let doubleClicked = false;
@@ -559,6 +572,7 @@
 							archiveChatHandler(id);
 						}}
 						{renameHandler}
+						{moveChatHandler}
 						deleteHandler={() => {
 							showDeleteConfirm = true;
 						}}

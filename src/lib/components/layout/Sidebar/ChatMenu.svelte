@@ -14,7 +14,7 @@
 		getChatPinnedStatusById,
 		toggleChatPinnedStatusById
 	} from '$lib/apis/chats';
-	import { settings, user } from '$lib/stores';
+	import { folders, settings, user } from '$lib/stores';
 	import { createMessagesList } from '$lib/utils';
 	import { saveChatPdf, saveTextPdf } from '$lib/utils/pdf';
 	import { getOutputText } from '$lib/components/chat/Messages/structuredOutput';
@@ -37,6 +37,7 @@
 	export let archiveChatHandler: Function;
 	export let renameHandler: Function;
 	export let deleteHandler: Function;
+	export let moveChatHandler: (id: string, project: string | null) => unknown;
 	export let onPinChange: (chat: { pinned: boolean }) => void;
 	export let onOpen: () => void = () => {};
 	export let onClose: Function;
@@ -44,6 +45,8 @@
 	export let chatId = '';
 	export let archived = false;
 	export let inProject = false;
+
+	$: projects = $folders as { id: string; name: string }[];
 
 	let show = false;
 	let pinned = false;
@@ -211,13 +214,55 @@
 				><ShareIcon className="size-3.5" strokeWidth="1.5" /></Unavailable
 			>
 			<Unavailable label={$i18n.t('Lock')}><LockIcon className="size-3.5" /></Unavailable>
-			<Unavailable label={$i18n.t('Move to project')}
-				><FolderIcon className="size-3.5" /></Unavailable
-			>
-			{#if inProject}
-				<Unavailable label={$i18n.t('Remove from project')}
+			{#if $mutationReason}
+				<Unavailable label={$i18n.t('Move to project')} reason={$mutationReason}
 					><FolderIcon className="size-3.5" /></Unavailable
 				>
+				{#if inProject}
+					<Unavailable label={$i18n.t('Remove from project')} reason={$mutationReason}
+						><FolderIcon className="size-3.5" /></Unavailable
+					>
+				{/if}
+			{:else}
+				<DropdownSub contentClass="select-none z-50">
+					<button
+						role="menuitem"
+						slot="trigger"
+						draggable="false"
+						class="flex h-[1.6875rem] gap-2 items-center rounded-xl px-2 text-[0.8125rem] cursor-pointer hover:bg-base-100 dark:hover:bg-base-900 w-full"
+					>
+						<FolderIcon className="size-3.5" />
+						<div class="flex items-center">{$i18n.t('Move to project')}</div>
+					</button>
+					{#each projects as project (project.id)}
+						<button
+							role="menuitem"
+							draggable="false"
+							class="flex h-[1.6875rem] gap-2 items-center rounded-xl px-2 text-[0.8125rem] cursor-pointer hover:bg-base-100 dark:hover:bg-base-900 w-full"
+							on:click={() => {
+								show = false;
+								moveChatHandler(chatId, project.id);
+							}}
+						>
+							<FolderIcon className="size-3.5 shrink-0" />
+							<div class="truncate">{project.name}</div>
+						</button>
+					{/each}
+				</DropdownSub>
+				{#if inProject}
+					<button
+						role="menuitem"
+						draggable="false"
+						class="flex h-[1.6875rem] gap-2 items-center rounded-xl px-2 text-[0.8125rem] cursor-pointer hover:bg-base-100 dark:hover:bg-base-900 w-full"
+						on:click={() => {
+							show = false;
+							moveChatHandler(chatId, null);
+						}}
+					>
+						<FolderIcon className="size-3.5" />
+						<div class="flex items-center">{$i18n.t('Remove from project')}</div>
+					</button>
+				{/if}
 			{/if}
 
 			<DropdownSub contentClass="select-none z-50">

@@ -146,12 +146,26 @@ export const blocked = derived(banner, ($banner) =>
 export const sends = writable<Record<string, Send>>({});
 export const unread = writable<Map<string, number>>(new Map());
 export const pendingChanges = writable<Set<string>>(new Set());
+export const powers = [
+	['instant', 'Instant'],
+	['medium', 'Medium'],
+	['high', 'High'],
+	['extraHigh', 'Extra High'],
+	['pro', 'Pro']
+] as const;
+export type Power = (typeof powers)[number][0];
+export const power = writable<Power | null>(null);
 type View = {
 	theme: 'system' | 'light' | 'dark';
 	ctrlEnterToSend: boolean;
+	power: Power | null;
 	unread: { id: string; at: number }[];
 };
 export const keepView = async (value: Partial<View>) => (await local('/api/view', value)) as View;
+export const choosePower = (value: Power) => {
+	power.set(value);
+	void keepView({ power: value });
+};
 let seen = 0;
 const learn = (item: Partial<Send> & { operation: string }, mine = false) =>
 	sends.update((all) => {
@@ -213,8 +227,8 @@ export const send = async (
 		const receipt = await local(
 			'/api/send',
 			replaces
-				? { kind, operation, conversationId: chat, parentId: parent, replaces }
-				: { kind, operation, conversationId: chat, parentId: parent, text }
+				? { kind, operation, conversationId: chat, parentId: parent, replaces, power: get(power) }
+				: { kind, operation, conversationId: chat, parentId: parent, text, power: get(power) }
 		);
 		sends.update((all) => ({
 			...all,
@@ -289,6 +303,7 @@ const notify = async (id: string) => {
 };
 void local('/api/view').then((view: View) => {
 	if (view.theme !== localStorage.theme) setTheme(view.theme);
+	power.set(view.power);
 	unread.set(
 		new Map(view.unread.filter(({ id }) => id !== get(openChat)).map(({ id, at }) => [id, at]))
 	);
@@ -410,7 +425,12 @@ const pending = (id: string, on: boolean) =>
 	pendingChanges.update((ids) =>
 		on ? new Set([...ids, id]) : new Set([...ids].filter((other) => other !== id))
 	);
-const operation = async (action: { kind: string; id: string; title?: string }) => {
+const operation = async (action: {
+	kind: string;
+	id: string;
+	title?: string;
+	project?: string | null;
+}) => {
 	pending(action.id, true);
 	const result = await local('/api/operation', action).catch((error: Error) => {
 		pending(action.id, false);
@@ -419,12 +439,13 @@ const operation = async (action: { kind: string; id: string; title?: string }) =
 	pending(action.id, result.state === 'accepted');
 	if (result.state === 'refused') throw new Refused(unchanged(result.reason));
 	if (action.kind === 'delete') return true;
-	const { title, archived, pinned } = await local(`/api/status?id=${action.id}`);
+	const { title, archived, pinned, projectId } = await local(`/api/status?id=${action.id}`);
 	return {
 		id: action.id,
 		title: action.title ?? title,
 		archived,
 		pinned,
+		folder_id: action.kind === 'move' ? action.project : projectId,
 		chat: { title: action.title ?? title }
 	};
 };
@@ -527,6 +548,10 @@ const chat = ({ id, title, currentId, messages }: Body) => ({
 			)
 		}
 	}
+});
+const shownChat = async (id: string) => ({
+	...chat(await stored(id)),
+	folder_id: (await local(`/api/status?id=${id}`)).projectId as string | null
 });
 const user = {
 	id: 'local',
@@ -692,6 +717,16 @@ const routes: [string, RegExp, Answer][] = [
 			}))
 	],
 	[
+		'GET',
+		/^\/api\/v1\/folders\/(g-p-[0-9a-f]+)$/,
+		async (_query, id) => {
+			const { items } = await local('/api/projects');
+			const project = items.find((item: Project) => item.id === id);
+			if (!project) throw new Error('The replica has no project with this id.');
+			return { id, name: project.name, parent_id: null, user_id: user.id };
+		}
+	],
+	[
 		'POST',
 		/^\/api\/v1\/(auths\/update\/timezone|chats\/[^/]+\/view|folders\/[^/]+\/update\/expanded)$/,
 		() => ({})
@@ -707,7 +742,7 @@ const routes: [string, RegExp, Answer][] = [
 		/^\/api\/v1\/chats\/([0-9a-f-]{36})$/,
 		async (_query, id, body) => {
 			const title = JSON.parse(body).chat.title;
-			return title ? operation({ kind: 'rename', id, title }) : chat(await stored(id));
+			return title ? operation({ kind: 'rename', id, title }) : shownChat(id);
 		}
 	],
 	[
@@ -726,6 +761,12 @@ const routes: [string, RegExp, Answer][] = [
 			operation({ kind: (await local(`/api/status?id=${id}`)).pinned ? 'unpin' : 'pin', id })
 	],
 	[
+		'POST',
+		/^\/api\/v1\/chats\/([0-9a-f-]{36})\/folder$/,
+		(_query, id, body) =>
+			operation({ kind: 'move', id, project: JSON.parse(body).folder_id ?? null })
+	],
+	[
 		'DELETE',
 		/^\/api\/v1\/chats\/([0-9a-f-]{36})$/,
 		(_query, id) => operation({ kind: 'delete', id })
@@ -740,11 +781,9 @@ const routes: [string, RegExp, Answer][] = [
 		/^\/api\/v1\/chats\/([0-9a-f-]{36})$/,
 		async (_query, id) => {
 			const first = (await readSends(id)).find((item) => item.parent === null);
-			return chat(
-				first && first.state !== 'terminalConfirmed'
-					? { id, title: null, currentId: null, messages: [] }
-					: await stored(id)
-			);
+			if (first && first.state !== 'terminalConfirmed')
+				return chat({ id, title: null, currentId: null, messages: [] });
+			return shownChat(id);
 		}
 	]
 ];

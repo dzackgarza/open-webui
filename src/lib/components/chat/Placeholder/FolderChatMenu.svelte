@@ -22,9 +22,7 @@
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
 
 	export let chat: WorkspaceChat;
-	/** Start renaming the chat inline in its row. */
 	export let onRename: () => void = () => {};
-	/** Reload the folder view after a change. */
 	export let onChange: () => Promise<void> = async () => {};
 	export let open = false;
 
@@ -32,7 +30,6 @@
 	let showDelete = false;
 	let busy = false;
 
-	// Same actions as the sidebar chat item, refreshing this view and the sidebar after each.
 	async function run(action: () => Promise<unknown>, removed = false) {
 		if (busy) return;
 		busy = true;
@@ -82,9 +79,9 @@
 
 	const remove = () => run(() => deleteChatById(localStorage.token, chat.id), true);
 
-	const move = (id: string, folderId: string) =>
+	const move = (id: string, folderId: string | null) =>
 		run(async () => {
-			const res = await updateChatFolderIdById(localStorage.token, id, folderId);
+			const res = await updateChatFolderIdById(localStorage.token, id, folderId ?? undefined);
 			if (res) {
 				updateFolderChatLists(res, folderId);
 				toast.success($i18n.t('Chat moved successfully'));
@@ -114,6 +111,7 @@
 	cloneChatHandler={clone}
 	shareHandler={() => (showShare = true)}
 	moveChatHandler={move}
+	inProject
 	archiveChatHandler={archive}
 	renameHandler={onRename}
 	deleteHandler={() => (showDelete = true)}

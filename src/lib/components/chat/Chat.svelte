@@ -5962,25 +5962,23 @@
 		keepDraft(draftOf(chatId, getChatInputKey(chatId)), '');
 	};
 
-	const moveChatHandler = async (chatId, folderId) => {
-		if (chatId && folderId) {
-			const res = await updateChatFolderIdById(localStorage.token, chatId, folderId).catch(
-				(error) => {
-					toast.error(`${error}`);
-					return null;
-				}
-			);
-
-			if (res) {
-				updateFolderChatLists(res, folderId);
-				await refreshChatList(localStorage.token, { refreshPinned: true });
-				await refreshFolderChatLists();
-
-				toast.success($i18n.t('Chat moved successfully'));
-			}
-		} else {
-			toast.error($i18n.t('Failed to move chat'));
-		}
+	const moveChatHandler = async (chatId: string, folderId: string | null) => {
+		const res = await updateChatFolderIdById(
+			localStorage.token,
+			chatId,
+			folderId ?? undefined
+		).catch((error) => {
+			toast.error(`${error}`);
+			return null;
+		});
+		if (!res) return;
+		if (chat?.id === chatId) chat = { ...chat, folder_id: res.folder_id };
+		updateFolderChatLists(res, folderId);
+		await refreshChatList(localStorage.token, { refreshPinned: true });
+		await refreshFolderChatLists();
+		toast.success(
+			folderId ? $i18n.t('Chat moved successfully') : $i18n.t('Chat removed from the project.')
+		);
 	};
 
 	const archiveChatHandler = async (id: string) => {
