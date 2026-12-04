@@ -139,29 +139,36 @@ function emStrongTokenizer(this: Tokenizer, src: string, maskedSrc: string, prev
 
 const maskedPipe = '\uF8FE';
 
-const maskPipes = (src: string) => {
-	const end = src.search(/\n[ \t]*\n/);
-	const head = end === -1 ? src : src.slice(0, end);
-	let masked = '';
+const mapFormulas = (src: string, map: (raw: string) => string) => {
+	let mapped = '';
 	let i = 0;
-	while (i < head.length) {
-		const start = katexStart(head.slice(i), false);
+	while (i < src.length) {
+		const start = katexStart(src.slice(i), false);
 		if (start === undefined) break;
-		const token = katexTokenizer(head.slice(i + start), [], false);
+		const token = katexTokenizer(src.slice(i + start), [], false);
 		if (!token) {
-			masked += head.slice(i, i + start + 1);
+			mapped += src.slice(i, i + start + 1);
 			i += start + 1;
 			continue;
 		}
-		masked += head.slice(i, i + start) + token.raw.replaceAll('|', maskedPipe);
+		mapped += src.slice(i, i + start) + map(token.raw);
 		i += start + token.raw.length;
 	}
-	return masked + head.slice(i) + src.slice(head.length);
+	return mapped + src.slice(i);
+};
+
+const mapHead = (src: string, end: RegExp, map: (raw: string) => string) => {
+	const index = src.search(end);
+	const head = index === -1 ? src : src.slice(0, index);
+	return mapFormulas(head, map) + src.slice(head.length);
 };
 
 function tableTokenizer(this: TokenizerThis & Tokenizer, src: string) {
 	if (!/^[^\n]*\|/.test(src)) return false;
-	const token = Tokenizer.prototype.table.call(this, maskPipes(src));
+	const token = Tokenizer.prototype.table.call(
+		this,
+		mapHead(src, /\n[ \t]*\n/, (raw) => raw.replaceAll('|', maskedPipe))
+	);
 	if (!token) return token;
 	token.raw = src.slice(0, token.raw.length);
 	for (const cell of [...token.header, ...token.rows.flat()]) {
@@ -172,12 +179,58 @@ function tableTokenizer(this: TokenizerThis & Tokenizer, src: string) {
 	return token;
 }
 
+const placeholder = /\uF8FD(\d+)\uF8FD/g;
+
+function listTokenizer(this: TokenizerThis & Tokenizer, src: string) {
+	if (!/^ {0,3}(?:[*+-]|\d{1,9}[.)])(?:[ \t]|\n|$)/.test(src)) return false;
+	const formulas: string[] = [];
+	const masked = mapHead(src, /\n[ \t]*\n(?![ \t]|[*+-][ \t]|\d{1,9}[.)][ \t])/, (raw) => {
+		if (!raw.includes('\n')) return raw;
+		formulas.push(raw);
+		return `\uF8FD${formulas.length - 1}\uF8FD`;
+	});
+	if (formulas.length === 0) return false;
+	const token = Tokenizer.prototype.list.call(this, masked);
+	if (!token) return token;
+	const restore = (text: string, lines: (formula: string) => string) =>
+		text.replace(placeholder, (_, index) => lines(formulas[Number(index)]));
+	token.raw = restore(token.raw, (formula) => formula);
+	for (const item of token.items) {
+		if (!placeholder.test(item.raw)) continue;
+		item.raw = restore(item.raw, (formula) => formula);
+		item.text = restore(item.text.replace(/(^|\n)[ \t]+(?=\uF8FD)/g, '$1'), (formula) =>
+			formula.replace(/\n[ \t]+/g, '\n')
+		);
+		this.lexer.state.top = false;
+		item.tokens = this.lexer.blockTokens(item.text, []);
+	}
+	return token;
+}
+
+function headingTokenizer(this: TokenizerThis & Tokenizer, src: string) {
+	const mark = /^ {0,3}(#{1,6})[^\S\n]+(?=\\\[|\$\$)/.exec(src);
+	if (!mark) return false;
+	const formula = katexTokenizer(src.slice(mark[0].length), [], false);
+	if (!formula || !formula.raw.includes('\n')) return false;
+	const end = /^[^\S\n]*(?:\n|$)/.exec(src.slice(mark[0].length + formula.raw.length));
+	if (!end) return false;
+	return {
+		type: 'heading',
+		raw: src.slice(0, mark[0].length + formula.raw.length + end[0].length),
+		depth: mark[1].length,
+		text: formula.raw,
+		tokens: this.lexer.inline(formula.raw)
+	};
+}
+
 export default function (options = {}) {
 	return {
 		tokenizer: {
 			lheading: lheadingTokenizer,
 			emStrong: emStrongTokenizer,
-			table: tableTokenizer
+			table: tableTokenizer,
+			list: listTokenizer,
+			heading: headingTokenizer
 		},
 		extensions: [inlineKatex(options), blockKatex(options)]
 	};
