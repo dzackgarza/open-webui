@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
 	import { chatId } from '$lib/stores';
-	import { atRest, freshness, local, openSend, refusal } from '$lib/cos';
+	import { atRest, freshness, listFreshness, local, openSend, refusal } from '$lib/cos';
 
 	const hhmm = (time: string | null) =>
 		time ? new Date(time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
@@ -48,7 +48,11 @@
 			class="min-w-0 truncate"
 			title={record.readAt ? new Date(record.readAt).toLocaleString() : ''}
 		>
-			{note || line[record.state](hhmm(record.readAt))}
+			{note ||
+				line[record.state](hhmm(record.readAt)) +
+					(record.state === 'verified' && $listFreshness?.stale
+						? '; list check behind, may be out of date'
+						: '')}
 		</span>
 		{#if record.serverRunning && !($openSend && !atRest.includes($openSend.state))}
 			<span

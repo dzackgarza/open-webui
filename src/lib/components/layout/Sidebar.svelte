@@ -137,6 +137,7 @@
 	import ChatBubbleDottedIcon from '../icons/ChatBubbleDotted.svelte';
 	import BellIcon from '../icons/Bell.svelte';
 	import CosActivity from './CosActivity.svelte';
+	import CosListCheck from './CosListCheck.svelte';
 	import SparklesIcon from './Sidebar/icons/Sparkles.svelte';
 	import PlusIcon from './Sidebar/icons/Plus.svelte';
 	import { activityOpen, chatMarks, local } from '$lib/cos';
@@ -1993,6 +1994,7 @@
 					<div
 						class=" sidebar-bg-gradient-to-t bg-linear-to-t from-base-50 dark:from-base-950 to-transparent from-50% pointer-events-none absolute inset-0 -z-10 -mt-6"
 					></div>
+					<CosListCheck />
 					<div class="flex flex-col">
 						{#if $user !== undefined && $user !== null}
 							<UserMenu className="w-[calc(var(--sidebar-width)-1rem)]">
