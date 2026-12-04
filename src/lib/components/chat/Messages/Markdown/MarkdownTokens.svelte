@@ -37,6 +37,7 @@
 	import CodeBlock from '$lib/components/chat/Messages/CodeBlock.svelte';
 	import MarkdownInlineTokens from '$lib/components/chat/Messages/Markdown/MarkdownInlineTokens.svelte';
 	import KatexRenderer from './KatexRenderer.svelte';
+	import DiagramImage from './DiagramImage.svelte';
 	import AlertRenderer, { alertComponent } from './AlertRenderer.svelte';
 	import Collapsible from '$lib/components/common/Collapsible.svelte';
 	import ToolCallDisplay from '$lib/components/common/ToolCallDisplay.svelte';
@@ -168,39 +169,29 @@
 		(displayTokens[0]?.type === 'paragraph' || displayTokens[0]?.type === 'text');
 
 	const exportTableToCSVHandler = (token, tokenIdx = 0) => {
-		// Extract header row text, decode HTML entities, and escape for CSV.
 		const header = token.header.map(
 			(headerCell) => `"${decode(headerCell.text).replace(/"/g, '""')}"`
 		);
 
-		// Create an array for rows that will hold the mapped cell text.
 		const rows = token.rows.map((row) =>
 			row.map((cell) => {
-				// Map tokens into a single text
 				const cellContent = cell.tokens.map((token) => token.text).join('');
-				// Decode HTML entities and escape double quotes, wrap in double quotes
 				return `"${decode(cellContent).replace(/"/g, '""')}"`;
 			})
 		);
 
-		// Combine header and rows
 		const csvData = [header, ...rows];
 
-		// Join the rows using commas (,) as the separator and rows using newline (\n).
 		const csvContent = csvData.map((row) => row.join(',')).join('\n');
 
-		// To handle Unicode characters, you need to prefix the data with a BOM:
-		const bom = '\uFEFF'; // BOM for UTF-8
+		const bom = '\uFEFF';
 
-		// Create a new Blob prefixed with the BOM to ensure proper Unicode encoding.
 		const blob = new Blob([bom + csvContent], { type: 'text/csv;charset=UTF-8' });
 
-		// Use FileSaver.js's saveAs function to save the generated CSV file.
 		saveAs(blob, `table-${id}-${tokenIdx}.csv`);
 	};
 </script>
 
-<!-- {JSON.stringify(tokens)} -->
 {#if renderHtml}
 	<div class="contents" use:renderHtml={{ id, tokens, top }}></div>
 {/if}
@@ -556,7 +547,6 @@
 		{@const textContent = getDetailTextContent(token)}
 
 		{#if token?.attributes?.type === 'tool_calls'}
-			<!-- Tool calls have dedicated handling with ToolCallDisplay component -->
 			<ToolCallDisplay
 				id={`${id}-${tokenIdx}-tc`}
 				attributes={token.attributes}
@@ -682,6 +672,8 @@
 		{#if token.text}
 			<KatexRenderer content={token.text} displayMode={token?.displayMode ?? false} />
 		{/if}
+	{:else if token.type === 'diagram'}
+		<DiagramImage svg={token.svg} align={token.align} />
 	{:else if token.type === 'colonFence'}
 		<ColonFenceBlock
 			id={`${id}-${tokenIdx}`}
@@ -694,15 +686,12 @@
 			{onTaskClick}
 			{onSourceClick}
 		/>
-	{:else if token.type === 'space'}
-		<!-- skip -->
-	{:else}
+	{:else if token.type === 'space'}{:else}
 		{console.log('Unknown token', token)}
 	{/if}
 {/each}
 
 <style>
-	/* Reserve marker space on each item's start side, independently of the list's direction. */
 	ul,
 	ol {
 		padding-inline: 0;

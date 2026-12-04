@@ -1,3 +1,5 @@
+import { Tokenizer, type TokenizerThis } from 'marked';
+
 const DELIMITER_LIST = [
 	{ left: '$$', right: '$$', display: true },
 	{ left: '$', right: '$', display: false },
@@ -8,19 +10,10 @@ const DELIMITER_LIST = [
 	{ left: '\\begin{equation}', right: '\\end{equation}', display: true }
 ];
 
-// Defines characters that are allowed to immediately precede or follow a math delimiter.
 const ALLOWED_SURROUNDING_CHARS =
 	'\\s。，、､;；„“‘’“”（）「」『』［］《》【】‹›«»…⋯‐‑–—:：？！～⇒?!-\\/:-@\\[-`{-~\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Hangul}';
-// Modified to fit more formats in different languages. Originally: '\\s?。，、；!-\\/:-@\\[-`{-~\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Hangul}';
 
-// Pre-compile the surrounding character regex once at module load time.
-// This regex uses Unicode property escapes (\p{Script=Han}, etc.) which are
-// extremely expensive to compile - doing so on every call caused ~87% of
-// markdown rendering time to be spent in KaTeX regex compilation.
 const ALLOWED_SURROUNDING_CHARS_REGEX = new RegExp(`[${ALLOWED_SURROUNDING_CHARS}]`, 'u');
-
-// const inlineRule = /^(\${1,2})(?!\$)((?:\\.|[^\\\n])*?(?:\\.|[^\\\n\$]))\1(?=[\s?!\.,:？！。，：]|$)/;
-// const blockRule = /^(\${1,2})\n((?:\\[^]|[^\\])+?)\n\1(?:\n|$)/;
 
 const inlinePatterns = [];
 const blockPatterns = [];
@@ -32,21 +25,17 @@ function escapeRegex(string) {
 function generateRegexRules(delimiters) {
 	delimiters.forEach((delimiter) => {
 		const { left, right, display } = delimiter;
-		// Ensure regex-safe delimiters
 		const escapedLeft = escapeRegex(left);
 		const escapedRight = escapeRegex(right);
 
 		if (!display) {
-			// For inline delimiters, we match everything
 			inlinePatterns.push(`${escapedLeft}((?:\\\\[^]|[^\\\\])+?)${escapedRight}`);
 		} else {
-			// Block delimiters doubles as inline delimiters when not followed by a newline
 			inlinePatterns.push(`${escapedLeft}(?!\\n)((?:\\\\[^]|[^\\\\])+?)(?!\\n)${escapedRight}`);
 			blockPatterns.push(`${escapedLeft}\\n((?:\\\\[^]|[^\\\\])+?)\\n${escapedRight}`);
 		}
 	});
 
-	// Math formulas can end in special characters
 	const inlineRule = new RegExp(
 		`^(${inlinePatterns.join('|')})(?=[${ALLOWED_SURROUNDING_CHARS}]|$)`,
 		'u'
@@ -104,8 +93,51 @@ export const tokenizeDisplayMath = (
 	return validators.every((v) => v()) ? { type, raw, text, displayMode: true } : undefined;
 };
 
+function lheadingTokenizer(this: TokenizerThis & Tokenizer, src: string) {
+	const cap = this.rules.block.lheading.exec(src);
+	const displayIndex = cap?.[1]?.search(/\n {0,3}(?:\\\[|\$\$)/) ?? -1;
+	if (!cap || displayIndex === -1) return false;
+
+	const raw = cap[1].slice(0, displayIndex + 1);
+	const text = raw.slice(0, -1);
+	return {
+		type: 'paragraph',
+		raw,
+		text,
+		tokens: this.lexer.inline(text)
+	};
+}
+
+const maskFormulas = (src: string, maskedSrc: string) => {
+	const offset = maskedSrc.length - src.length;
+	let masked = maskedSrc;
+	for (let i = 0; i < src.length; ) {
+		const start = katexStart(src.slice(i), false);
+		if (start === undefined) break;
+		const token = katexTokenizer(src.slice(i + start), [], false);
+		if (!token) {
+			i += start + 1;
+			continue;
+		}
+		const from = offset + i + start;
+		masked =
+			masked.slice(0, from) + 'a'.repeat(token.raw.length) + masked.slice(from + token.raw.length);
+		i += start + token.raw.length;
+	}
+	return masked;
+};
+
+function emStrongTokenizer(this: Tokenizer, src: string, maskedSrc: string, prevChar: string) {
+	if (!/^[*_]/.test(src)) return;
+	return Tokenizer.prototype.emStrong.call(this, src, maskFormulas(src, maskedSrc), prevChar);
+}
+
 export default function (options = {}) {
 	return {
+		tokenizer: {
+			lheading: lheadingTokenizer,
+			emStrong: emStrongTokenizer
+		},
 		extensions: [inlineKatex(options), blockKatex(options)]
 	};
 }
@@ -114,22 +146,18 @@ function katexStart(src, displayMode: boolean) {
 	for (let i = 0; i < src.length; i++) {
 		const ch = src.charCodeAt(i);
 
-		if (ch === 36 /* $ */) {
-			// Display mode requires $$, skip single $ for display
+		if (ch === 36) {
 			if (displayMode && src.charAt(i + 1) !== '$') {
 				continue;
 			}
 			if (i === 0 || ALLOWED_SURROUNDING_CHARS_REGEX.test(src.charAt(i - 1))) {
 				return i;
 			}
-		} else if (ch === 92 /* \ */) {
+		} else if (ch === 92) {
 			const next = src.charAt(i + 1);
-			// Only consider \ if followed by a valid math delimiter start
 			if (displayMode) {
-				// Display: \[ or \begin{equation}
 				if (next !== '[' && next !== 'b') continue;
 			} else {
-				// Inline: \( or \ce{ or \pu{
 				if (next !== '(' && next !== 'c' && next !== 'p') continue;
 			}
 			if (i === 0 || ALLOWED_SURROUNDING_CHARS_REGEX.test(src.charAt(i - 1))) {
