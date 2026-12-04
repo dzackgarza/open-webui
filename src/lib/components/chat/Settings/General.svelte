@@ -2,6 +2,7 @@
 	import { getContext } from 'svelte';
 	import { settings, theme } from '$lib/stores';
 	import { setTheme } from '$lib/utils/theme';
+	import { keepView } from '$lib/cos';
 	import UserSettingRow from './UserSettingRow.svelte';
 	import UserSettingSection from './UserSettingSection.svelte';
 	import SettingsSelect from '$lib/components/common/SettingsSelect.svelte';
@@ -34,7 +35,10 @@
 					bind:value={selectedTheme}
 					ariaLabel={$i18n.t('settings.personal.general.theme.label')}
 					placeholder={$i18n.t('Select a theme')}
-					on:change={() => setTheme(selectedTheme)}
+					on:change={() => {
+						setTheme(selectedTheme);
+						void keepView({ theme: selectedTheme as 'system' | 'light' | 'dark' });
+					}}
 				>
 					<option value="system">{$i18n.t('System')}</option>
 					<option value="dark">{$i18n.t('Dark')}</option>

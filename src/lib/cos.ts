@@ -1,6 +1,7 @@
 import { derived, get, readable, writable } from 'svelte/store';
 import { v4 as uuidv4 } from 'uuid';
 import { chatId as openChat } from '$lib/stores';
+import { setTheme } from '$lib/utils/theme';
 
 type Summary = {
 	id: string;
@@ -33,6 +34,7 @@ type Message = {
 	steps: Step[];
 	sources: { title: string; url: string; snippet: string | null }[];
 	afterGap: boolean;
+	finish: string | null;
 };
 type Body = { id: string; title: string | null; currentId: string | null; messages: Message[] };
 type Upstream = {
@@ -142,7 +144,14 @@ export const blocked = derived(banner, ($banner) =>
 );
 
 export const sends = writable<Record<string, Send>>({});
-export const unread = writable<Set<string>>(new Set());
+export const unread = writable<Map<string, number>>(new Map());
+export const pendingChanges = writable<Set<string>>(new Set());
+type View = {
+	theme: 'system' | 'light' | 'dark';
+	ctrlEnterToSend: boolean;
+	unread: { id: string; at: number }[];
+};
+export const keepView = async (value: Partial<View>) => (await local('/api/view', value)) as View;
 let seen = 0;
 const learn = (item: Partial<Send> & { operation: string }, mine = false) =>
 	sends.update((all) => {
@@ -263,9 +272,9 @@ export const chatMarks = derived([sends, unread], ([$sends, $unread]) => {
 				unread: false,
 				at: item.at
 			};
-	for (const id of $unread)
+	for (const [id, at] of $unread)
 		marks[id] = {
-			...(marks[id] ?? { running: false, needsInput: false, at: 0 }),
+			...(marks[id] ?? { running: false, needsInput: false, at }),
 			unread: true
 		};
 	return Object.fromEntries(
@@ -273,10 +282,31 @@ export const chatMarks = derived([sends, unread], ([$sends, $unread]) => {
 	);
 });
 
+const notify = async (id: string) => {
+	if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+	const { title } = await local(`/api/status?id=${id}`);
+	new Notification(title ?? 'ChatGPT', { body: 'The reply ended.', tag: id });
+};
+void local('/api/view').then((view: View) => {
+	if (view.theme !== localStorage.theme) setTheme(view.theme);
+	unread.set(
+		new Map(view.unread.filter(({ id }) => id !== get(openChat)).map(({ id, at }) => [id, at]))
+	);
+	unread.subscribe((ids) => {
+		const value = [...ids].map(([id, at]) => ({ id, at }));
+		if (JSON.stringify(value) !== JSON.stringify(view.unread)) {
+			view.unread = value;
+			void keepView({ unread: value });
+		}
+	});
+});
+
 let started = false;
 openChat.subscribe((id) => {
 	if (id)
-		unread.update((ids) => (ids.has(id) ? new Set([...ids].filter((other) => other !== id)) : ids));
+		unread.update((ids) =>
+			ids.has(id) ? new Map([...ids].filter(([other]) => other !== id)) : ids
+		);
 	if (started && id) localStorage.cosLastChat = id;
 	if (started && !id) localStorage.removeItem('cosLastChat');
 	started = true;
@@ -331,8 +361,10 @@ events.onmessage = ({ data }) => {
 				event.chat &&
 				event.chat !== get(openChat) &&
 				['streaming', 'uncertain'].includes(known?.state ?? '')
-			)
-				unread.update((ids) => new Set([...ids, event.chat]));
+			) {
+				unread.update((ids) => new Map([...ids, [event.chat, Date.now()]]));
+				void notify(event.chat);
+			}
 			window.dispatchEvent(new CustomEvent('cos-confirmed', { detail: event }));
 		}
 	}
@@ -374,8 +406,17 @@ const stored = async (id: string) => {
 class Refused extends Error {}
 export const unchanged = (reason: string) =>
 	`${reason}${reason.endsWith('.') ? '' : '.'} The chat did not change.`;
+const pending = (id: string, on: boolean) =>
+	pendingChanges.update((ids) =>
+		on ? new Set([...ids, id]) : new Set([...ids].filter((other) => other !== id))
+	);
 const operation = async (action: { kind: string; id: string; title?: string }) => {
-	const result = await local('/api/operation', action);
+	pending(action.id, true);
+	const result = await local('/api/operation', action).catch((error: Error) => {
+		pending(action.id, false);
+		throw error;
+	});
+	pending(action.id, result.state === 'accepted');
 	if (result.state === 'refused') throw new Refused(unchanged(result.reason));
 	if (action.kind === 'delete') return true;
 	const { title, archived, pinned } = await local(`/api/status?id=${action.id}`);
@@ -462,6 +503,7 @@ const chat = ({ id, title, currentId, messages }: Body) => ({
 						model: message.model ?? model.id,
 						done: true,
 						cosAfterGap: message.afterGap,
+						cosStopped: message.finish === 'interrupted',
 						cosUnknown: message.steps.filter((step) => step.kind === 'unknown'),
 						sources: message.sources.map((source) => ({
 							source: { name: source.title },
@@ -519,12 +561,25 @@ const routes: [string, RegExp, Answer][] = [
 	[
 		'GET',
 		/^\/api\/v1\/users\/user\/settings$/,
-		() => JSON.parse(localStorage.cosSettings ?? '{"ui":{"showChangelog":false}}')
+		async () => {
+			const settings = JSON.parse(localStorage.cosSettings ?? '{"ui":{"showChangelog":false}}');
+			const { ctrlEnterToSend } = (await local('/api/view')) as View;
+			return { ...settings, ui: { ...settings.ui, ctrlEnterToSend } };
+		}
 	],
 	[
 		'POST',
 		/^\/api\/v1\/users\/user\/settings\/update$/,
-		(_query, _id, body) => JSON.parse((localStorage.cosSettings = body))
+		async (_query, _id, body) => {
+			const { ui = {}, ...rest } = JSON.parse(body);
+			const { ctrlEnterToSend: asked, ...others } = ui;
+			const { ctrlEnterToSend } =
+				typeof asked === 'boolean'
+					? await keepView({ ctrlEnterToSend: asked })
+					: ((await local('/api/view')) as View);
+			localStorage.cosSettings = JSON.stringify({ ...rest, ui: others });
+			return { ...rest, ui: { ...others, ctrlEnterToSend } };
+		}
 	],
 	[
 		'GET',

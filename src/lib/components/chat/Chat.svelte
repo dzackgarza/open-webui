@@ -3356,6 +3356,8 @@
 			messages: {},
 			currentId: null
 		};
+		cosShown = null;
+		showSend($openSend);
 
 		chatFiles = [];
 		params = {};

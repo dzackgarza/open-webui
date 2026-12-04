@@ -85,6 +85,7 @@
 		output?: OutputItem[];
 		cosUnknown?: { id: string; contentType: string; text: string }[];
 		cosSend?: string;
+		cosStopped?: boolean;
 		parentId?: string | null;
 		contextSummary?: string;
 		files?: { type: string; url: string }[];
@@ -1059,6 +1060,15 @@
 						</Tooltip>
 					</div>
 				{:else if !edit}
+					{#if message.cosStopped}
+						<p
+							id="cos-stopped-{message.id}"
+							role="note"
+							class="mt-1 text-xs text-base-500 dark:text-base-400"
+						>
+							{$i18n.t('Stopped')}
+						</p>
+					{/if}
 					<div
 						bind:this={buttonsContainerElement}
 						class="flex items-center justify-start overflow-x-auto whitespace-nowrap buttons {($settings?.highContrastMode ??

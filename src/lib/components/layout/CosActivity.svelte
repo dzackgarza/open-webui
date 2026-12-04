@@ -10,15 +10,25 @@
 	const i18n = getContext('i18n');
 
 	let titles: Record<string, string> = {};
+	let projectOf: Record<string, string | null> = {};
+	let projects: Promise<Record<string, string>> | null = null;
 	$: rows = Object.entries($chatMarks).sort(([, a], [, b]) => b.at - a.at);
-	$: if ($activityOpen)
+	$: if ($activityOpen) {
+		projects ??= local('/api/projects').then(
+			({ items }: { items: { id: string; name: string }[] }) =>
+				Object.fromEntries(items.map(({ id, name }) => [id, name]))
+		);
 		for (const [id] of rows)
 			if (!(id in titles)) {
 				titles[id] = '';
 				void local(`/api/status?id=${id}`)
-					.then(({ title }) => (titles = { ...titles, [id]: title }))
+					.then(async ({ title, projectId }) => {
+						titles = { ...titles, [id]: title };
+						projectOf = { ...projectOf, [id]: projectId ? (await projects)![projectId] : null };
+					})
 					.catch(() => (titles = { ...titles, [id]: $i18n.t('New Chat') }));
 			}
+	}
 	const shown = (mark: { running: boolean; needsInput: boolean; unread: boolean }) =>
 		[
 			mark.running ? 'Running' : null,
@@ -41,7 +51,7 @@
 					<button
 						type="button"
 						class="rounded-lg px-1.5 py-0.5 text-base-600 hover:bg-base-100 dark:text-base-300 dark:hover:bg-base-800"
-						on:click={() => unread.set(new Set())}
+						on:click={() => unread.set(new Map())}
 					>
 						{$i18n.t('Mark all as read')}
 					</button>
@@ -81,6 +91,11 @@
 							<span class="min-w-0 flex-1 truncate text-base-800 dark:text-base-100"
 								>{titles[id] ?? ''}</span
 							>
+							{#if projectOf[id]}
+								<span class="shrink-0 truncate text-xs text-base-500 dark:text-base-400"
+									>{projectOf[id]}</span
+								>
+							{/if}
 							<span class="shrink-0 text-base-500 dark:text-base-400">{shown(mark)}</span>
 							<span class="shrink-0 tabular-nums text-xs text-base-400 dark:text-base-500"
 								>{hhmm(mark.at)}</span

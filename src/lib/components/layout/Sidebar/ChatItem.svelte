@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { chatMarks, mutationReason } from '$lib/cos';
+	import { chatMarks, mutationReason, pendingChanges } from '$lib/cos';
 	import { toast } from 'svelte-sonner';
 	import dayjs, { getDayjsLocale } from '$lib/dayjs';
 	import relativeTime from 'dayjs/plugin/relativeTime';
@@ -59,7 +59,7 @@
 
 	export let className = '';
 
-	export let id;
+	export let id: string;
 	export let title;
 	export let createdAt: number | null = null;
 	export let updatedAt: number | null = null;
@@ -355,7 +355,7 @@
 </script>
 
 {#snippet chatItemContent()}
-	{#if pendingApproval || active || unread || mark}
+	{#if pendingApproval || active || unread || mark || $pendingChanges.has(id)}
 		<div class="shrink-0 self-center pr-2">
 			<div class="size-3 flex items-center justify-center">
 				{#if pendingApproval}
@@ -376,6 +376,13 @@
 					<div role="status" aria-label={$i18n.t('Running')} title={$i18n.t('Running')}>
 						<Spinner className="size-3" />
 					</div>
+				{:else if $pendingChanges.has(id)}
+					<div
+						class="size-2 rounded-full border border-base-400 border-dashed"
+						role="status"
+						aria-label={$i18n.t('Pending change')}
+						title={$i18n.t('Pending change')}
+					></div>
 				{:else}
 					<div
 						class="size-1.5 bg-sky-500 rounded-full"
