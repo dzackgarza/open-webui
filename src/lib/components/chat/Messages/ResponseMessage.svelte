@@ -45,7 +45,8 @@
 	import ProfileImage from './ProfileImage.svelte';
 	import Image from '$lib/components/common/Image.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
-	import { later, send, sendReason, withRetry } from '$lib/cos';
+	import { later, retryOf, send, sendReason, sends, withRetry } from '$lib/cos';
+	import CosMoreActions from './CosMoreActions.svelte';
 	import RateComment from './RateComment.svelte';
 	import WebSearchResults from './ResponseMessage/WebSearchResults.svelte';
 	import Sparkles from '$lib/components/layout/Sidebar/icons/Sparkles.svelte';
@@ -1078,12 +1079,20 @@
 					>
 						{#if message.cosSend}
 							{#if withRetry.includes(message.cosSend)}
-								<Tooltip content={`${$i18n.t('Retry')}: ${later}`} placement="bottom">
+								{@const retry = retryOf($sends[message.id.slice(4)])}
+								{@const reason = retry ? $sendReason : later}
+								<Tooltip
+									content={reason ? `${$i18n.t('Retry')}: ${reason}` : $i18n.t('Retry')}
+									placement="bottom"
+								>
 									<button
 										type="button"
-										disabled
-										aria-label={`${$i18n.t('Retry')}: ${later}`}
-										class="visible inline-flex size-7 shrink-0 items-center justify-center p-1.5 rounded-lg opacity-40 cursor-not-allowed"
+										disabled={!!reason}
+										aria-label={reason ? `${$i18n.t('Retry')}: ${reason}` : $i18n.t('Retry')}
+										on:click={() => retry?.().catch((failure) => toast.error(`${failure}`))}
+										class="visible cos-retry-button inline-flex size-7 shrink-0 items-center justify-center p-1.5 rounded-lg {reason
+											? 'opacity-40 cursor-not-allowed'
+											: 'hover:bg-base-1000/5 dark:hover:bg-base-0/5 transition'}"
 									>
 										<ArrowPath className="size-4" strokeWidth="1.5" />
 									</button>
@@ -1234,56 +1243,15 @@
 									</Tooltip>
 								{/if}
 
-								<Tooltip content={`${$i18n.t('Branch in new chat')}: ${later}`} placement="bottom">
-									<button
-										type="button"
-										disabled
-										aria-label={`${$i18n.t('Branch in new chat')}: ${later}`}
-										class="{isLastMessage || ($settings?.highContrastMode ?? false)
+								{#if chatId}
+									<CosMoreActions
+										{chatId}
+										messageId={message.id}
+										className={isLastMessage || ($settings?.highContrastMode ?? false)
 											? 'visible'
-											: 'hover-reveal'} inline-flex size-7 shrink-0 items-center justify-center p-1.5 rounded-lg opacity-40 cursor-not-allowed"
-									>
-										<svg
-											class="size-4 -scale-x-100 -scale-y-100 -rotate-90"
-											aria-hidden="true"
-											viewBox="0 0 24 24"
-											stroke-width="1.5"
-											fill="none"
-											xmlns="http://www.w3.org/2000/svg"
-										>
-											<path
-												d="M17 7C18.1046 7 19 6.10457 19 5C19 3.89543 18.1046 3 17 3C15.8954 3 15 3.89543 15 5C15 6.10457 15.8954 7 17 7Z"
-												stroke="currentColor"
-												stroke-linecap="round"
-												stroke-linejoin="round"
-											/>
-											<path
-												d="M7 7C8.10457 7 9 6.10457 9 5C9 3.89543 8.10457 3 7 3C5.89543 3 5 3.89543 5 5C5 6.10457 5.89543 7 7 7Z"
-												stroke="currentColor"
-												stroke-linecap="round"
-												stroke-linejoin="round"
-											/>
-											<path
-												d="M7 21C8.10457 21 9 20.1046 9 19C9 17.8954 8.10457 17 7 17C5.89543 17 5 17.8954 5 19C5 20.1046 5.89543 21 7 21Z"
-												stroke="currentColor"
-												stroke-linecap="round"
-												stroke-linejoin="round"
-											/>
-											<path
-												d="M7 7V17"
-												stroke="currentColor"
-												stroke-linecap="round"
-												stroke-linejoin="round"
-											/>
-											<path
-												d="M17 7V8C17 10.5 15 11 15 11L9 13C9 13 7 13.5 7 16V17"
-												stroke="currentColor"
-												stroke-linecap="round"
-												stroke-linejoin="round"
-											/>
-										</svg>
-									</button>
-								</Tooltip>
+											: 'hover-reveal'}
+									/>
+								{/if}
 
 								<Tooltip
 									content={$sendReason ? `${$i18n.t('Retry')}: ${$sendReason}` : $i18n.t('Retry')}

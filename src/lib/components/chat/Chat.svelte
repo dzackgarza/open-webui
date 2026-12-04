@@ -13,6 +13,8 @@
 	import { toast } from 'svelte-sonner';
 	import {
 		atRest,
+		branchOf,
+		branchRequest,
 		draftOf,
 		keepDraft,
 		later,
@@ -22,6 +24,7 @@
 		sends,
 		storedDraft,
 		withRetry,
+		type Branch,
 		type Send
 	} from '$lib/cos';
 
@@ -1840,15 +1843,23 @@
 			cosShown = null;
 		}
 		if (op) {
-			const user = op.kind === 'regenerate' ? null : (op.message ?? `cos-sent-${op.operation}`);
+			const failed =
+				op.kind === 'retry' && op.parent && !history.messages[op.parent]
+					? (Object.values(get(sends)).find(
+							(item) => item.kind !== 'regenerate' && item.message === op.parent && item !== op
+						) ?? null)
+					: null;
+			const user =
+				op.kind === 'next' ? (op.message ?? `cos-sent-${op.operation}`) : failed ? op.parent : null;
+			const anchor = failed ? failed.parent : op.parent;
 			const reply = `cos-${op.operation}`;
 			if (user)
 				history.messages[user] = {
 					id: user,
-					parentId: op.parent,
+					parentId: anchor,
 					childrenIds: [reply],
 					role: 'user',
-					content: op.sent,
+					content: failed ? failed.sent : op.sent,
 					timestamp: Math.floor(op.at / 1000),
 					models: ['chatgpt'],
 					done: true,
@@ -1869,10 +1880,10 @@
 					: [],
 				...(withRetry.includes(op.state) ? { error: { content: cosError(op) } } : {})
 			};
-			const parent = op.parent ? history.messages[op.parent] : null;
+			const parent = anchor ? history.messages[anchor] : null;
 			if (parent && !parent.childrenIds.includes(user ?? reply))
 				parent.childrenIds.push(user ?? reply);
-			cosShown = { user, reply, parent: op.parent, previous: history.currentId };
+			cosShown = { user, reply, parent: anchor, previous: history.currentId };
 			history.currentId = reply;
 		}
 		history = history;
@@ -1903,15 +1914,17 @@
 		}
 	};
 	$: restoreNotSent($sends);
+	let cosBranch: Branch | null = null;
 	const cosSubmit = async (text: string) => {
 		if (!text.trim()) return;
 		const open = $chatId || null;
-		let parent = open ? history.currentId : null;
+		const branch = open ? null : cosBranch;
+		let parent = open || branch ? history.currentId : null;
 		while (parent && (history.messages[parent]?.cosSend || history.messages[parent]?.cosSent))
 			parent = history.messages[parent].parentId;
 		const draftChat = getDraftChatId();
 		try {
-			const op = await cosSend(open, parent, text.trim());
+			const op = await cosSend(open, parent, text.trim(), null, branch);
 			if (op.state === 'notSent') return keepText(op, true);
 			cosCleared.add(op.operation);
 			prompt = '';
@@ -3357,6 +3370,18 @@
 			currentId: null
 		};
 		cosShown = null;
+		cosBranch = $branchRequest;
+		branchRequest.set(null);
+		if (cosBranch) {
+			const branched = await branchOf(cosBranch).catch((error: Error) => {
+				toast.error(error.message);
+				return null;
+			});
+			if (branched) {
+				history = branched.history;
+				await chatTitle.set(branched.title);
+			} else cosBranch = null;
+		}
 		showSend($openSend);
 
 		chatFiles = [];

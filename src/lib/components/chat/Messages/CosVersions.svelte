@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { getContext } from 'svelte';
-	import { later } from '$lib/cos';
+	import { goto } from '$app/navigation';
+	import { branchRequest } from '$lib/cos';
 	import Modal from '$lib/components/common/Modal.svelte';
 	import Markdown from './Markdown.svelte';
 	import ChevronLeftIcon from '$lib/components/icons/ChevronLeft.svelte';
@@ -56,14 +57,17 @@
 						on:click={() => (index = siblings.indexOf(current))}
 						>{$i18n.t('Return to current version')}</button
 					>
-					<button
-						type="button"
-						disabled
-						class="cursor-not-allowed whitespace-nowrap rounded-lg px-2 py-1 opacity-40"
-						title={later}
-						aria-label={`${$i18n.t('Branch in new chat')}: ${later}`}
-						>{$i18n.t('Branch in new chat')}</button
-					>
+					{#if reply}
+						<button
+							type="button"
+							class="whitespace-nowrap rounded-lg px-2 py-1 hover:bg-base-100 dark:hover:bg-base-800"
+							on:click={() => {
+								show = false;
+								branchRequest.set({ conversation: chatId, message: reply.id });
+								void goto('/');
+							}}>{$i18n.t('Branch in new chat')}</button
+						>
+					{/if}
 				{/if}
 				<button
 					type="button"

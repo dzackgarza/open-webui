@@ -1,7 +1,18 @@
 <script lang="ts">
+	import { toast } from 'svelte-sonner';
 	import { getContext } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { activityOpen, banner, chatMarks, later, link, local, unread } from '$lib/cos';
+	import {
+		activityOpen,
+		banner,
+		blocked,
+		chatMarks,
+		later,
+		link,
+		local,
+		retryOf,
+		unread
+	} from '$lib/cos';
 	import Modal from '$lib/components/common/Modal.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import XMark from '$lib/components/icons/XMark.svelte';
@@ -102,12 +113,20 @@
 							>
 						</a>
 						{#if mark.needsInput}
-							<Tooltip content={`${$i18n.t('Retry')}: ${later}`} placement="bottom">
+							{@const retry = retryOf(mark.failed ?? undefined)}
+							{@const reason = retry ? $blocked : later}
+							<Tooltip
+								content={reason ? `${$i18n.t('Retry')}: ${reason}` : $i18n.t('Retry')}
+								placement="bottom"
+							>
 								<button
 									type="button"
-									disabled
-									aria-label={`${$i18n.t('Retry')}: ${later}`}
-									class="inline-flex size-7 shrink-0 items-center justify-center rounded-lg p-1.5 opacity-40 cursor-not-allowed"
+									disabled={!!reason}
+									aria-label={reason ? `${$i18n.t('Retry')}: ${reason}` : $i18n.t('Retry')}
+									on:click={() => retry?.().catch((failure) => toast.error(`${failure}`))}
+									class="cos-retry-button inline-flex size-7 shrink-0 items-center justify-center rounded-lg p-1.5 {reason
+										? 'opacity-40 cursor-not-allowed'
+										: 'hover:bg-base-100 dark:hover:bg-base-800'}"
 								>
 									<ArrowPath className="size-4" strokeWidth="1.5" />
 								</button>

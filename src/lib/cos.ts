@@ -48,7 +48,7 @@ type Upstream = {
 type Answer = (query: URLSearchParams, id: string, body: string) => unknown;
 export type Send = {
 	operation: string;
-	kind: 'next' | 'regenerate';
+	kind: 'next' | 'regenerate' | 'retry';
 	message: string | null;
 	chat: string | null;
 	state: string;
@@ -200,36 +200,41 @@ export const readSends = async (chat: string | null) => {
 	});
 	return items as Send[];
 };
-export const send = async (
-	chat: string | null,
-	parent: string | null,
-	text: string,
-	replaces: string | null = null
+export type Branch = { conversation: string; message: string };
+export const branchRequest = writable<Branch | null>(null);
+export const branchOf = async ({ conversation, message }: Branch) => {
+	const source = chat(await stored(conversation));
+	const all = source.chat.history.messages;
+	const path: string[] = [];
+	for (let id: string | null = message; id; id = all[id].parentId) path.unshift(id);
+	return {
+		title: `Branch · ${source.title}`,
+		history: {
+			currentId: message,
+			messages: Object.fromEntries(
+				path.map((id, index) => [
+					id,
+					{ ...all[id], childrenIds: path[index + 1] ? [path[index + 1]] : [] }
+				])
+			)
+		}
+	};
+};
+const start = async (
+	item: Pick<Send, 'kind' | 'chat' | 'message' | 'parent' | 'sent'>,
+	body: Record<string, string | null | Branch>
 ) => {
 	const operation = uuidv4();
-	const kind = replaces ? 'regenerate' : 'next';
-	learn(
-		{
-			operation,
-			kind,
-			message: null,
-			chat,
-			state: 'prepared',
-			reason: null,
-			text: '',
-			sent: text,
-			parent
-		},
-		true
-	);
+	learn({ ...item, operation, state: 'prepared', reason: null, text: '' }, true);
 	const mark = seen;
 	try {
-		const receipt = await local(
-			'/api/send',
-			replaces
-				? { kind, operation, conversationId: chat, parentId: parent, replaces, power: get(power) }
-				: { kind, operation, conversationId: chat, parentId: parent, text, power: get(power) }
-		);
+		const receipt = await local('/api/send', {
+			...body,
+			kind: item.kind,
+			operation,
+			conversationId: item.chat,
+			power: get(power)
+		});
 		sends.update((all) => ({
 			...all,
 			[operation]: {
@@ -245,6 +250,40 @@ export const send = async (
 		throw error;
 	}
 };
+export const send = (
+	chat: string | null,
+	parent: string | null,
+	text: string,
+	replaces: string | null = null,
+	branchFrom: Branch | null = null
+) =>
+	replaces
+		? start(
+				{ kind: 'regenerate', chat, message: null, parent, sent: text },
+				{ parentId: parent, replaces }
+			)
+		: start(
+				{ kind: 'next', chat, message: null, parent, sent: text },
+				{ parentId: parent, text, ...(branchFrom ? { branchFrom } : {}) }
+			);
+export const retryOf = (failed: Send | undefined) =>
+	failed &&
+	failed.state === 'refused' &&
+	failed.kind !== 'regenerate' &&
+	failed.chat &&
+	failed.message
+		? () =>
+				start(
+					{
+						kind: 'retry',
+						chat: failed.chat,
+						message: failed.message,
+						parent: failed.message,
+						sent: failed.sent
+					},
+					{ parentId: failed.message }
+				)
+		: null;
 export const openSend = derived([openChat, sends], ([$open, $sends]) => {
 	const newest = Object.values($sends)
 		.filter((item) =>
@@ -276,19 +315,20 @@ export const sendReason = derived([blocked, openSend], ([$blocked, $send]) =>
 export const chatMarks = derived([sends, unread], ([$sends, $unread]) => {
 	const marks: Record<
 		string,
-		{ running: boolean; needsInput: boolean; unread: boolean; at: number }
+		{ running: boolean; needsInput: boolean; unread: boolean; at: number; failed: Send | null }
 	> = {};
 	for (const item of Object.values($sends))
 		if (item.chat)
 			marks[item.chat] = {
 				running: ['accepted', 'streaming'].includes(item.state),
 				needsInput: withRetry.includes(item.state),
+				failed: withRetry.includes(item.state) ? item : null,
 				unread: false,
 				at: item.at
 			};
 	for (const [id, at] of $unread)
 		marks[id] = {
-			...(marks[id] ?? { running: false, needsInput: false, at }),
+			...(marks[id] ?? { running: false, needsInput: false, failed: null, at }),
 			unread: true
 		};
 	return Object.fromEntries(
