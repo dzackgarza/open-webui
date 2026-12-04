@@ -1488,17 +1488,20 @@ export const getChatChildren = async (token: string, id: string): Promise<ChatCh
 	return res.json();
 };
 
-export const deleteChatById = async (token: string, id: string) => {
+export const deleteChatById = async (token: string, id: string, deleteFiles?: boolean) => {
 	let error = null;
 
-	const res = await fetch(`${WEBUI_API_BASE_URL}/chats/${id}`, {
-		method: 'DELETE',
-		headers: {
-			Accept: 'application/json',
-			'Content-Type': 'application/json',
-			...(token && { authorization: `Bearer ${token}` })
+	const res = await fetch(
+		`${WEBUI_API_BASE_URL}/chats/${id}${deleteFiles === undefined ? '' : `?deleteFiles=${deleteFiles}`}`,
+		{
+			method: 'DELETE',
+			headers: {
+				Accept: 'application/json',
+				'Content-Type': 'application/json',
+				...(token && { authorization: `Bearer ${token}` })
+			}
 		}
-	})
+	)
 		.then(async (res) => {
 			if (!res.ok) throw await res.json();
 			return res.json();

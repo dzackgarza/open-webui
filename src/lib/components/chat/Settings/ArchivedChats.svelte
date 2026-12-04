@@ -18,7 +18,7 @@
 		getArchivedChatList
 	} from '$lib/apis/chats';
 	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
-	import { later, mutationReason } from '$lib/cos';
+	import { mutationReason } from '$lib/cos';
 	import Unavailable from '$lib/components/layout/Sidebar/Unavailable.svelte';
 	import { chatId, showSettings, user, visibleControls } from '$lib/stores';
 	import { refreshChatList } from '$lib/stores/chatList';
@@ -132,9 +132,10 @@
 	};
 
 	let deleting: { id: string; title: string } | null = null;
+	let deleteFiles = true;
 	let showDeleteConfirm = false;
 	const deleteHandler = async (id: string) => {
-		const deleted = await deleteChatById(localStorage.token, id).catch((error) => {
+		const deleted = await deleteChatById(localStorage.token, id, deleteFiles).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -170,8 +171,8 @@
 				'Deletion is permanent.'
 			)}
 		</p>
-		<label class="mt-2 flex items-center gap-2" title={`${$i18n.t('Keep files')}: ${later}`}>
-			<input type="checkbox" checked disabled />
+		<label class="mt-2 flex items-center gap-2">
+			<input type="checkbox" bind:checked={deleteFiles} />
 			{$i18n.t('Delete files')}
 		</label>
 	</div>
@@ -390,6 +391,7 @@
 											disabled={!!$mutationReason}
 											on:click={() => {
 												deleting = { id: chat.id, title: chat.title };
+												deleteFiles = true;
 												showDeleteConfirm = true;
 											}}
 											class="rounded-lg p-1 text-base-400 transition-colors hover:text-base-700 dark:text-base-600 dark:hover:text-base-300"

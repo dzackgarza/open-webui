@@ -470,6 +470,7 @@ const operation = async (action: {
 	id: string;
 	title?: string;
 	project?: string | null;
+	deleteFiles?: boolean | null;
 }) => {
 	pending(action.id, true);
 	const result = await local('/api/operation', action).catch((error: Error) => {
@@ -809,7 +810,8 @@ const routes: [string, RegExp, Answer][] = [
 	[
 		'DELETE',
 		/^\/api\/v1\/chats\/([0-9a-f-]{36})$/,
-		(_query, id) => operation({ kind: 'delete', id })
+		(query, id) =>
+			operation({ kind: 'delete', id, deleteFiles: JSON.parse(query.get('deleteFiles') ?? 'null') })
 	],
 	[
 		'GET',

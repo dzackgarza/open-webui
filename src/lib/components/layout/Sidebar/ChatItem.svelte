@@ -34,7 +34,6 @@
 	import DeleteConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 	import PinSlashIcon from './icons/PinSlash.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
-	import { later } from '$lib/cos';
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import ChatParticipants from '$lib/components/common/ChatParticipants.svelte';
 	import MoreHorizontalIcon from './icons/MoreHorizontal.svelte';
@@ -235,12 +234,13 @@
 	};
 
 	let showDeleteConfirm = false;
+	let deleteFiles = true;
 	let deleting = false;
 
 	const deleteChatHandler = async (id: string) => {
 		if (deleting) return;
 		deleting = true;
-		const deleted = await deleteChatById(localStorage.token, id).catch((error) => {
+		const deleted = await deleteChatById(localStorage.token, id, deleteFiles).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -575,6 +575,7 @@
 						{moveChatHandler}
 						deleteHandler={() => {
 							showDeleteConfirm = true;
+							deleteFiles = true;
 						}}
 						onPinChange={() => refreshAfterChange()}
 						onOpen={() => {
@@ -619,8 +620,8 @@
 				'Deletion is permanent.'
 			)}
 		</p>
-		<label class="mt-2 flex items-center gap-2" title={`${$i18n.t('Keep files')}: ${later}`}>
-			<input type="checkbox" checked disabled />
+		<label class="mt-2 flex items-center gap-2">
+			<input type="checkbox" bind:checked={deleteFiles} />
 			{$i18n.t('Delete files')}
 		</label>
 	</div>

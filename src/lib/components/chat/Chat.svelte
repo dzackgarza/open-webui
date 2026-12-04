@@ -17,7 +17,6 @@
 		branchRequest,
 		draftOf,
 		keepDraft,
-		later,
 		local,
 		openSend,
 		send as cosSend,
@@ -6027,6 +6026,7 @@
 	};
 
 	let showDeleteConfirm = false;
+	let deleteFiles = true;
 
 	const confirmWebSearch = async () => {
 		const userPrompt = pendingWebSearchPrompt;
@@ -6042,6 +6042,7 @@
 
 	const deleteChatHandler = async (id: string) => {
 		showDeleteConfirm = true;
+		deleteFiles = true;
 	};
 
 	const confirmDeleteChat = async () => {
@@ -6049,7 +6050,7 @@
 		if (!id) return;
 
 		try {
-			const res = await deleteChatById(localStorage.token, id);
+			const res = await deleteChatById(localStorage.token, id, deleteFiles);
 			if (res) {
 				updateFolderChatLists({ id }, undefined, true);
 				closeChatTabs(id);
@@ -6268,8 +6269,8 @@
 				'Deletion is permanent.'
 			)}
 		</p>
-		<label class="mt-2 flex items-center gap-2" title={`${$i18n.t('Keep files')}: ${later}`}>
-			<input type="checkbox" checked disabled />
+		<label class="mt-2 flex items-center gap-2">
+			<input type="checkbox" bind:checked={deleteFiles} />
 			{$i18n.t('Delete files')}
 		</label>
 	</div>
