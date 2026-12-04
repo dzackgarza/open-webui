@@ -28,18 +28,23 @@ function generateRegexRules(delimiters) {
 		const escapedLeft = escapeRegex(left);
 		const escapedRight = escapeRegex(right);
 
+		const boundary =
+			left.startsWith('\\(') || left.startsWith('\\[') || left.startsWith('\\begin')
+				? ''
+				: `(?=[${ALLOWED_SURROUNDING_CHARS}]|$)`;
 		if (!display) {
-			inlinePatterns.push(`${escapedLeft}((?:\\\\[^]|[^\\\\])+?)${escapedRight}`);
+			inlinePatterns.push(`${escapedLeft}((?:\\\\[^]|[^\\\\])+?)${escapedRight}${boundary}`);
 		} else {
-			inlinePatterns.push(`${escapedLeft}(?!\\n)((?:\\\\[^]|[^\\\\])+?)(?!\\n)${escapedRight}`);
+			inlinePatterns.push(
+				left === '$$'
+					? `${escapedLeft}(?!\\n)((?:\\\\[^]|[^\\\\])+?)(?!\\n)${escapedRight}${boundary}`
+					: `${escapedLeft}((?:\\\\[^]|[^\\\\])+?)${escapedRight}${boundary}`
+			);
 			blockPatterns.push(`${escapedLeft}\\n((?:\\\\[^]|[^\\\\])+?)\\n${escapedRight}`);
 		}
 	});
 
-	const inlineRule = new RegExp(
-		`^(${inlinePatterns.join('|')})(?=[${ALLOWED_SURROUNDING_CHARS}]|$)`,
-		'u'
-	);
+	const inlineRule = new RegExp(`^(${inlinePatterns.join('|')})`, 'u');
 	const blockRule = new RegExp(
 		`^(${blockPatterns.join('|')})(?=[${ALLOWED_SURROUNDING_CHARS}]|$)`,
 		'u'
@@ -132,11 +137,47 @@ function emStrongTokenizer(this: Tokenizer, src: string, maskedSrc: string, prev
 	return Tokenizer.prototype.emStrong.call(this, src, maskFormulas(src, maskedSrc), prevChar);
 }
 
+const maskedPipe = '\uF8FE';
+
+const maskPipes = (src: string) => {
+	const end = src.search(/\n[ \t]*\n/);
+	const head = end === -1 ? src : src.slice(0, end);
+	let masked = '';
+	let i = 0;
+	while (i < head.length) {
+		const start = katexStart(head.slice(i), false);
+		if (start === undefined) break;
+		const token = katexTokenizer(head.slice(i + start), [], false);
+		if (!token) {
+			masked += head.slice(i, i + start + 1);
+			i += start + 1;
+			continue;
+		}
+		masked += head.slice(i, i + start) + token.raw.replaceAll('|', maskedPipe);
+		i += start + token.raw.length;
+	}
+	return masked + head.slice(i) + src.slice(head.length);
+};
+
+function tableTokenizer(this: TokenizerThis & Tokenizer, src: string) {
+	if (!/^[^\n]*\|/.test(src)) return false;
+	const token = Tokenizer.prototype.table.call(this, maskPipes(src));
+	if (!token) return token;
+	token.raw = src.slice(0, token.raw.length);
+	for (const cell of [...token.header, ...token.rows.flat()]) {
+		if (!cell.text.includes(maskedPipe)) continue;
+		cell.text = cell.text.replaceAll(maskedPipe, '|');
+		cell.tokens = this.lexer.inline(cell.text);
+	}
+	return token;
+}
+
 export default function (options = {}) {
 	return {
 		tokenizer: {
 			lheading: lheadingTokenizer,
-			emStrong: emStrongTokenizer
+			emStrong: emStrongTokenizer,
+			table: tableTokenizer
 		},
 		extensions: [inlineKatex(options), blockKatex(options)]
 	};
@@ -158,7 +199,8 @@ function katexStart(src, displayMode: boolean) {
 			if (displayMode) {
 				if (next !== '[' && next !== 'b') continue;
 			} else {
-				if (next !== '(' && next !== 'c' && next !== 'p') continue;
+				if (next !== '(' && next !== '[' && next !== 'c' && next !== 'p') continue;
+				if (next === '(' || next === '[') return i;
 			}
 			if (i === 0 || ALLOWED_SURROUNDING_CHARS_REGEX.test(src.charAt(i - 1))) {
 				return i;
@@ -194,7 +236,7 @@ function katexTokenizer(src, tokens, displayMode: boolean) {
 			type,
 			raw: match[0],
 			text: text,
-			displayMode
+			displayMode: displayMode || /^\\(?:\[|begin\{equation\})/.test(match[0])
 		};
 	}
 }
