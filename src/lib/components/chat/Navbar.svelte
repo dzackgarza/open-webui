@@ -55,7 +55,6 @@
 	export let chatStatus: Snippet | undefined = undefined;
 	$: tabActions = renderChatActions;
 	$: tabBarActions = renderTabBarActions;
-	export let onSaveTempChat: () => {};
 	export let deleteChatHandler: (id: string) => void;
 
 	let closedBannerIds = [];

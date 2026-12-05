@@ -6452,49 +6452,6 @@
 							title={$chatTitle}
 							{initNewChat}
 							{deleteChatHandler}
-							onSaveTempChat={async () => {
-								try {
-									if (!history?.currentId || !Object.keys(history.messages).length) {
-										toast.error($i18n.t('No conversation to save'));
-										return;
-									}
-									const messages = createMessagesList(history, history.currentId);
-									const title =
-										messages.find((m) => m.role === 'user')?.content ?? $i18n.t('New Chat');
-
-									const savedChat = await createNewChat(
-										localStorage.token,
-										{
-											id: uuidv4(),
-											title: title.length > 50 ? `${title.slice(0, 50)}...` : title,
-											models: selectedModels,
-											machine_id: $selectedMachineId,
-											working_directory:
-												machineContext?.machineId === $selectedMachineId
-													? machineContext.currentDirectory
-													: '',
-											params: params,
-											history: history,
-											messages: messages,
-											timestamp: Date.now()
-										},
-										null,
-										chatVariables
-									);
-
-									if (savedChat) {
-										temporaryChat.set(false);
-										chatId.set(savedChat.id);
-										await refreshChatList(localStorage.token);
-
-										await goto(`/c/${savedChat.id}`);
-										toast.success($i18n.t('Conversation saved successfully'));
-									}
-								} catch (error) {
-									console.error('Failed to save temporary chat:', error);
-									toast.error($i18n.t('Failed to save conversation'));
-								}
-							}}
 						/>
 					{/if}
 					<div
