@@ -1,4 +1,3 @@
-// Stable control IDs describe user actions or preferences, not component locations.
 export const CONTROL_LABELS = {
 	'model_editor.capabilities.vision': 'settings.admin.models.capabilities.vision.label',
 	'model_editor.capabilities.file_upload': 'settings.admin.models.capabilities.fileUpload.label',
@@ -53,14 +52,6 @@ export const CONTROL_LABELS = {
 	'chat.attach_notes': 'Attach Notes',
 	'chat.attach_knowledge': 'Attach Knowledge',
 	'chat.reference_chats': 'Reference Chats',
-	// Extraction hints: these keys are translated through CONTROL_LABELS[id].
-	// t('settings.admin.interface.visibility.selectedTools.label')
-	// t('settings.admin.interface.visibility.selectedSkills.label')
-	// t('settings.admin.interface.visibility.selectedFilters.label')
-	// t('settings.admin.interface.visibility.selectedWebSearch.label')
-	// t('settings.admin.interface.visibility.selectedImageGeneration.label')
-	// t('settings.admin.interface.visibility.selectedVideoGeneration.label')
-	// t('settings.admin.interface.visibility.selectedCodeInterpreter.label')
 	'chat.selected_tools': 'settings.admin.interface.visibility.selectedTools.label',
 	'chat.selected_skills': 'settings.admin.interface.visibility.selectedSkills.label',
 	'chat.selected_filters': 'settings.admin.interface.visibility.selectedFilters.label',
@@ -83,7 +74,6 @@ export const CONTROL_LABELS = {
 	'chat.tags': 'Tags',
 	'models.set_default': 'Set as default',
 	'models.pin': 'Keep in Sidebar',
-	'settings.usage': 'settings.personal.usage.title',
 	'settings.speech_to_text_engine': 'settings.personal.audio.speechToTextEngine.label',
 	'settings.text_to_speech_engine': 'settings.personal.audio.textToSpeechEngine.label',
 	'settings.user_location': 'settings.personal.interface.allowUserLocation.label',
