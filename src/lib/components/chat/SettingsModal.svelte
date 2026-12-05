@@ -34,7 +34,6 @@
 	import ArchiveBox from '../icons/ArchiveBox.svelte';
 	import ChevronLeft from '../icons/ChevronLeft.svelte';
 	import Keyboard from '../icons/Keyboard.svelte';
-	import UsageIcon from '../icons/UsageIcon.svelte';
 
 	const i18n: Writable<any> = getContext('i18n');
 
@@ -121,7 +120,6 @@
 		personalization: $i18n.t('Preferences'),
 		audio: $i18n.t('Preferences'),
 		data_controls: $i18n.t('Data'),
-		usage: $i18n.t('Data'),
 		archived_chats: $i18n.t('Data'),
 		cos_shared: $i18n.t('Data'),
 		cos_cache: $i18n.t('Data'),
@@ -177,12 +175,6 @@
 			searchPrefixes: ['settings.personal.dataControls.']
 		},
 		{
-			id: 'usage',
-			titleKey: 'settings.personal.usage.title',
-			title: $i18n.t('settings.personal.usage.title'),
-			searchPrefixes: ['settings.personal.usage.']
-		},
-		{
 			id: 'archived_chats',
 			titleKey: 'settings.personal.archivedChats.title',
 			title: $i18n.t('settings.personal.archivedChats.title'),
@@ -229,7 +221,6 @@
 		'general',
 		'shortcuts',
 		'account',
-		'usage',
 		'personalization',
 		'archived_chats',
 		'data_controls',
@@ -483,19 +474,6 @@
 								<DatabaseSettings className="size-3.5" strokeWidth="2" />
 								<span>{$i18n.t('settings.personal.dataControls.title')}</span>
 							</button>
-						{:else if tabId === 'usage'}
-							<button
-								role="tab"
-								aria-controls="tab-usage"
-								aria-selected={selectedTab === 'usage'}
-								class={tabButtonClass(selectedTab === 'usage')}
-								on:click={() => {
-									selectTab('usage');
-								}}
-							>
-								<UsageIcon className="size-3.5" strokeWidth="2" />
-								<span>{$i18n.t('settings.personal.usage.title')}</span>
-							</button>
 						{:else if tabId === 'archived_chats'}
 							<button
 								role="tab"
@@ -580,8 +558,6 @@
 				/>
 			{:else if selectedTab === 'data_controls'}
 				<DataControls {saveSettings} />
-			{:else if selectedTab === 'usage'}
-				<LocalCopy group="cos_usage" />
 			{:else if selectedTab === 'archived_chats'}
 				<ArchivedChats />
 			{:else if selectedTab === 'cos_shared' || selectedTab === 'cos_cache' || selectedTab === 'cos_sync' || selectedTab === 'cos_log'}

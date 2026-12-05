@@ -43,7 +43,6 @@ type Upstream = {
 	since: string | null;
 	historyLimitedUntil: string | null;
 	sendBlockedUntil: string | null;
-	quotaReachedUntil: string | null;
 	sync: { okAt: string | null; failedAt: string | null; error: string | null };
 	syncEvery: number;
 };
@@ -149,15 +148,6 @@ export const banner = derived([link, upstream, clock], ([$link, $upstream, now])
 					? `The account cannot send until ${hhmm(send)}; reads are not affected.`
 					: `The account could not send until ${hhmm(send)}; not known since ${hhmm(send)}; reads are not affected.`
 		};
-	const quota = $upstream.quotaReachedUntil;
-	if (quota)
-		return {
-			name: 'Quota reached',
-			text:
-				Date.parse(quota) > now
-					? `A quota window of the account is used up until its reset time ${hhmm(quota)}; reads are not affected.`
-					: `A quota window of the account was used up until its reset time ${hhmm(quota)}; not known since ${hhmm(quota)}; reads are not affected.`
-		};
 	return null;
 });
 const ago = (time: string, now: number) => {
@@ -194,7 +184,7 @@ export const syncStatus = derived([upstream, clock], ([$upstream, now]) => {
 	return { warning, text, title };
 });
 export const mutationReason = derived(banner, ($banner) =>
-	$banner && $banner.name !== 'Sending blocked' && $banner.name !== 'Quota reached'
+	$banner && $banner.name !== 'Sending blocked'
 		? `${$banner.name}: ${$banner.text}`
 		: null
 );

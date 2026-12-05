@@ -10,7 +10,6 @@
 
 	export let group:
 		| 'cos_account'
-		| 'cos_usage'
 		| 'cos_personalization'
 		| 'cos_shared'
 		| 'cos_cache'
@@ -25,8 +24,6 @@
 		plan: string | null;
 		workspace: string | null;
 		accountReadAt: string | null;
-		windows: { usedPercent: number; resetAt: string; seconds: number | null }[];
-		usageReadAt: string | null;
 		accountError: string | null;
 	};
 	type Account = {
@@ -52,19 +49,12 @@
 	const scopes: Scope[] = ['chat', 'all chats', 'activity log'];
 	const titles = {
 		cos_account: 'Account',
-		cos_usage: 'Usage',
 		cos_personalization: 'Personalization',
 		cos_shared: 'Shared links',
 		cos_cache: 'Cache',
 		cos_sync: 'Synchronize',
 		cos_log: 'Activity log'
 	};
-	const span = (seconds: number | null) =>
-		seconds === null
-			? 'Quota window'
-			: seconds % 86400 === 0
-				? `Quota window of ${seconds / 86400} days`
-				: `Quota window of ${Math.round(seconds / 3600)} hours`;
 	const clearText: { [scope in Scope]: { label: string; message: string } } = {
 		chat: {
 			label: 'Clear the open chat',
@@ -168,7 +158,7 @@
 	const refresh = async () => {
 		try {
 			await local('/api/sync', { scope: 'account' });
-			refreshing = 'Reading the account and the usage from ChatGPT.';
+			refreshing = 'Reading the account from ChatGPT.';
 		} catch (error) {
 			refreshing = `Refresh failed: ${(error as Error).message} Nothing was read; the values shown are kept.`;
 		}
@@ -222,7 +212,7 @@
 			<p class="mb-3 text-xs text-red-600 dark:text-red-400" role="alert">{failure}</p>
 		{/if}
 
-		{#if group === 'cos_account' || group === 'cos_usage'}
+		{#if group === 'cos_account'}
 			<UserSettingSection first>
 				{#if blocked}
 					<p class="text-xs text-base-500">Refresh is disabled. {blocked}</p>
@@ -233,53 +223,38 @@
 						from the last read that succeeded. {blocked ? '' : 'Refresh reads them again.'}
 					</p>
 				{/if}
-				{#if group === 'cos_account'}
-					<UserSettingRow label="Account">
-						<span class="text-xs text-base-700 dark:text-base-300">{account?.account ?? 'Not read'}</span>
-					</UserSettingRow>
-					<UserSettingRow label="Workspace">
-						<span class="text-xs text-base-700 dark:text-base-300"
-							>{account?.upstream.workspace ?? 'Not read'}</span
-						>
-					</UserSettingRow>
-					<UserSettingRow label="Plan">
-						<span class="text-xs text-base-700 dark:text-base-300">{account?.upstream.plan ?? 'Not read'}</span>
-					</UserSettingRow>
-					<p class="-mt-1 text-[0.6875rem] text-base-400 dark:text-base-500">
-						{account?.upstream.accountReadAt
-							? `Workspace and plan read at ${at(account.upstream.accountReadAt)}.`
-							: 'The service has not read the workspace and the plan from ChatGPT.'}
-					</p>
-					<UserSettingRow label="Session">
-						<span id="cos-session-state" class="text-xs text-base-700 dark:text-base-300"
-							>{account?.upstream.session ?? 'Not read'}</span
-						>
-					</UserSettingRow>
-					{#if account?.upstream.session === 'sign-in necessary'}
-						<p id="cos-sign-in-step" class="text-xs text-base-600 dark:text-base-300">
-							Sign in to ChatGPT in Chromium. The session timer writes a new session file, and the
-							service uses it at its next request.
-						</p>
-					{/if}
-				{:else}
-					{#each account?.upstream.windows ?? [] as window (window.resetAt)}
-						<UserSettingRow label={span(window.seconds)}>
-							<span class="text-xs tabular-nums text-base-700 dark:text-base-300"
-								>{window.usedPercent}% used; resets {at(window.resetAt)}</span
-							>
-						</UserSettingRow>
-					{/each}
-					<p class="text-[0.6875rem] text-base-400 dark:text-base-500">
-						{account?.upstream.usageReadAt
-							? `Usage read at ${at(account.upstream.usageReadAt)}.`
-							: 'The service has not read the usage of the account from ChatGPT.'}
+				<UserSettingRow label="Account">
+					<span class="text-xs text-base-700 dark:text-base-300">{account?.account ?? 'Not read'}</span>
+				</UserSettingRow>
+				<UserSettingRow label="Workspace">
+					<span class="text-xs text-base-700 dark:text-base-300"
+						>{account?.upstream.workspace ?? 'Not read'}</span
+					>
+				</UserSettingRow>
+				<UserSettingRow label="Plan">
+					<span class="text-xs text-base-700 dark:text-base-300">{account?.upstream.plan ?? 'Not read'}</span>
+				</UserSettingRow>
+				<p class="-mt-1 text-[0.6875rem] text-base-400 dark:text-base-500">
+					{account?.upstream.accountReadAt
+						? `Workspace and plan read at ${at(account.upstream.accountReadAt)}.`
+						: 'The service has not read the workspace and the plan from ChatGPT.'}
+				</p>
+				<UserSettingRow label="Session">
+					<span id="cos-session-state" class="text-xs text-base-700 dark:text-base-300"
+						>{account?.upstream.session ?? 'Not read'}</span
+					>
+				</UserSettingRow>
+				{#if account?.upstream.session === 'sign-in necessary'}
+					<p id="cos-sign-in-step" class="text-xs text-base-600 dark:text-base-300">
+						Sign in to ChatGPT in Chromium. The session timer writes a new session file, and the
+						service uses it at its next request.
 					</p>
 				{/if}
 				<UserSettingRow label="Read again from ChatGPT">
 					<button type="button" class={button} disabled={!!blocked} on:click={refresh}>Refresh</button>
 				</UserSettingRow>
 				<p class="-mt-1 text-[0.6875rem] text-base-400 dark:text-base-500">
-					Requests: one read of the account (accounts/check) and one read of the usage (wham/usage).
+					Requests: one read of the account (accounts/check).
 				</p>
 				{#if refreshing}
 					<p class="text-xs text-base-600 dark:text-base-300" role="status">{refreshing}</p>
