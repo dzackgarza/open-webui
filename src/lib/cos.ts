@@ -1,6 +1,6 @@
 import { derived, get, readable, writable } from 'svelte/store';
 import { v4 as uuidv4 } from 'uuid';
-import { chatId as openChat, chatTitle, temporaryChat } from '$lib/stores';
+import { chatId as openChat, chatTitle, selectedFolder, temporaryChat } from '$lib/stores';
 import { setTheme } from '$lib/utils/theme';
 
 type Summary = {
@@ -428,14 +428,23 @@ temporaryChat.subscribe((temporary) => {
 		return;
 	}
 	if (temporary) return;
-	const chat = get(openChat);
+	const chat = get(openChat) || null;
 	const operation = get(openSend)?.operation ?? null;
+	sessionStorage.removeItem('chat-input');
+	if (chat) sessionStorage.removeItem(`chat-input-${chat}`);
+	const folderId = get(selectedFolder)?.id;
+	if (folderId) sessionStorage.removeItem(`chat-input-folder-${folderId}`);
+	if (operation && !chat) {
+		void local('/api/draft', { chat: 'new', text: '' }).catch((error: Error) =>
+			console.error('Unable to delete the temporary draft', error.name)
+		);
+	}
 	if (!chat && !operation) return;
 	void local('/api/operation', {
 		kind: 'leave',
 		id: chat,
 		operation
-	}).catch((error: Error) => console.error('Unable to leave the temporary chat', error));
+	}).catch((error: Error) => console.error('Unable to leave the temporary chat', error.name));
 });
 
 let started = false;

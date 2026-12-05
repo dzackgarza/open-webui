@@ -1884,12 +1884,15 @@
 		window.history.replaceState(window.history.state, '', `/c/${id}`);
 	};
 	const keepText = async (op: Send, always: boolean) => {
-		if ((op.chat ?? '') !== ($chatId || '')) return keepDraft(op.chat ?? 'new', op.sent);
+		if ((op.chat ?? '') !== ($chatId || '')) {
+			if (op.temporary) return;
+			return keepDraft(op.chat ?? 'new', op.sent);
+		}
 		await tick();
 		if (!always && prompt.trim()) return;
 		prompt = op.sent;
 		messageInput?.setText(op.sent);
-		void saveDraft(getChatInputDraft(), getDraftChatId(), false);
+		if (!op.temporary) void saveDraft(getChatInputDraft(), getDraftChatId(), false);
 	};
 	const restoreNotSent = (all: Record<string, Send>) => {
 		for (const id of cosCleared) {
