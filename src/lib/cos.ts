@@ -421,6 +421,19 @@ void local('/api/view').then((view: View) => {
 	});
 });
 
+const savingTemporary = new Set<string>();
+export const saveTemporary = async (chat: string) => {
+	savingTemporary.add(chat);
+	try {
+		const result = await local('/api/operation', { kind: 'save', id: chat });
+		if (result.state !== 'confirmed') return result.reason ?? 'Save has not made the chat regular yet.';
+		temporaryChat.set(false);
+		return null;
+	} finally {
+		savingTemporary.delete(chat);
+	}
+};
+
 let temporaryStarted = false;
 temporaryChat.subscribe((temporary) => {
 	if (!temporaryStarted) {
@@ -429,6 +442,7 @@ temporaryChat.subscribe((temporary) => {
 	}
 	if (temporary) return;
 	const chat = get(openChat) || null;
+	if (chat && savingTemporary.has(chat)) return;
 	const operation = get(openSend)?.operation ?? null;
 	sessionStorage.removeItem('chat-input');
 	if (chat) sessionStorage.removeItem(`chat-input-${chat}`);

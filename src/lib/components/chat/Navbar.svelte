@@ -36,7 +36,8 @@
 	import { isTemporaryChatId } from '$lib/utils/chatId';
 	import ChatParticipants from '$lib/components/common/ChatParticipants.svelte';
 	import CosFreshness from './CosFreshness.svelte';
-	import { banner as cosBanner, later } from '$lib/cos';
+	import { banner as cosBanner, saveTemporary } from '$lib/cos';
+	import { toast } from 'svelte-sonner';
 
 	const i18n: any = getContext('i18n');
 
@@ -116,13 +117,17 @@
 	{#if !tabbed}{@render renderTemporaryChatToggle()}{/if}
 	{#if $user?.role === 'user' ? ($user?.permissions?.chat?.temporary ?? true) && !($user?.permissions?.chat?.temporary_enforced ?? false) : true}
 		{#if chat?.id && $temporaryChat}
-			<Tooltip content={`${$i18n.t('Save Chat')}: ${later}`} className="flex cursor-not-allowed">
+			<Tooltip content={$i18n.t('Save Chat')}>
 				<button
 					type="button"
-					class="pointer-events-none flex size-6 items-center justify-center rounded-lg text-base-500 opacity-40 dark:text-base-400"
+					class="flex size-6 cursor-pointer items-center justify-center rounded-lg text-base-500 transition hover:bg-base-50/40 hover:text-base-700 dark:text-base-400 dark:hover:bg-base-800/40 dark:hover:text-base-200"
 					id="save-temporary-chat-button"
-					disabled
-					aria-label={`${$i18n.t('Save Chat')}: ${later}`}
+					on:click={async () => {
+						const reason = await saveTemporary($chatId);
+						if (reason) toast.error(reason);
+						else await goto(`/c/${$chatId}`);
+					}}
+					aria-label={$i18n.t('Save Chat')}
 				>
 					<ChatCheck className="size-4.5" strokeWidth="1.5" />
 				</button>

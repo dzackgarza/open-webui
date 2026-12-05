@@ -1,5 +1,6 @@
 import { WEBUI_API_BASE_URL } from '$lib/constants';
 import { getTimeRange } from '$lib/utils';
+import { local } from '$lib/cos';
 
 const getErrorDetail = (err: any) => {
 	if (Array.isArray(err?.detail)) {
@@ -199,69 +200,38 @@ export const importChats = async (token: string, chats: object[]) => {
 	return res;
 };
 
+type PrivateSummary = {
+	id: string;
+	title: string;
+	updatedAt: string;
+	projectId: string | null;
+	archived: boolean;
+	pinned: boolean;
+};
+
+const privateChats = async (pinned: boolean, project: 'none' | 'all', offset = 0) => {
+	const { items } = await local(`/api/list?pinned=${pinned}&archived=false&project=${project}&offset=${offset}`);
+	return (items as PrivateSummary[]).map(({ updatedAt, ...chat }) => ({
+		...chat,
+		updated_at: Date.parse(updatedAt) / 1000,
+		time_range: getTimeRange(Date.parse(updatedAt) / 1000)
+	}));
+};
+
 export const getChatList = async (
-	token: string = '',
+	_token: string = '',
 	page: number | null = null,
 	include_pinned: boolean = false,
-	include_folders: boolean = false,
+	_include_folders: boolean = false,
 	view: {
 		organisation?: 'project' | 'list';
 		limit?: number;
 	} = {}
 ) => {
-	let error = null;
-	const searchParams = new URLSearchParams();
-
-	if (page !== null) {
-		searchParams.append('page', `${page}`);
-	}
-
-	if (view.limit) {
-		searchParams.append('limit', `${view.limit}`);
-	}
-
-	if (view.organisation) {
-		searchParams.append('organisation', view.organisation);
-	}
-
-	if (include_folders) {
-		searchParams.append('include_folders', 'true');
-	}
-
-	if (include_pinned) {
-		searchParams.append('include_pinned', 'true');
-	}
-
-	const res = await fetch(`${WEBUI_API_BASE_URL}/chats/?${searchParams.toString()}`, {
-		method: 'GET',
-		headers: {
-			Accept: 'application/json',
-			'Content-Type': 'application/json',
-			...(token && { authorization: `Bearer ${token}` })
-		}
-	})
-		.then(async (res) => {
-			if (!res.ok) throw await res.json();
-			return res.json();
-		})
-		.then((json) => {
-			return json;
-		})
-		.catch((err) => {
-			error = getErrorDetail(err);
-			console.error(err);
-			return null;
-		});
-
-	if (error) {
-		throw error;
-	}
-
-	if (!res) {
-		return [];
-	}
-
-	return res;
+	const project = view.organisation === 'list' ? 'all' : 'none';
+	const offset = page === null ? 0 : Math.max(0, page - 1) * 100;
+	const items = await privateChats(include_pinned, project, offset);
+	return items.slice(0, view.limit);
 };
 
 export const getChatListByUserId = async (
@@ -715,39 +685,7 @@ export const getAllTags = async (token: string) => {
 	return res;
 };
 
-export const getPinnedChatList = async (token: string = '') => {
-	let error = null;
-
-	const res = await fetch(`${WEBUI_API_BASE_URL}/chats/pinned`, {
-		method: 'GET',
-		headers: {
-			Accept: 'application/json',
-			'Content-Type': 'application/json',
-			...(token && { authorization: `Bearer ${token}` })
-		}
-	})
-		.then(async (res) => {
-			if (!res.ok) throw await res.json();
-			return res.json();
-		})
-		.then((json) => {
-			return json;
-		})
-		.catch((err) => {
-			error = getErrorDetail(err);
-			console.error(err);
-			return null;
-		});
-
-	if (error) {
-		throw error;
-	}
-
-	return res.map((chat) => ({
-		...chat,
-		time_range: getTimeRange(chat.updated_at)
-	}));
-};
+export const getPinnedChatList = async (_token: string = '') => privateChats(true, 'all');
 
 export const getChatListByTagName = async (token: string = '', tagName: string) => {
 	let error = null;
