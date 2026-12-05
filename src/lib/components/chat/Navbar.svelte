@@ -25,7 +25,6 @@
 	import Sidebar from '../icons/Sidebar.svelte';
 
 	import ChatBubbleDotted from '../icons/ChatBubbleDotted.svelte';
-	import ChatBubbleDottedChecked from '../icons/ChatBubbleDottedChecked.svelte';
 
 	import EllipsisHorizontal from '../icons/EllipsisHorizontal.svelte';
 	import ChatPlus from '../icons/ChatPlus.svelte';
@@ -34,12 +33,11 @@
 	import { isTemporaryChatId } from '$lib/utils/chatId';
 	import ChatParticipants from '$lib/components/common/ChatParticipants.svelte';
 	import CosFreshness from './CosFreshness.svelte';
-	import { banner as cosBanner } from '$lib/cos';
+	import { banner as cosBanner, later } from '$lib/cos';
 
 	const i18n: any = getContext('i18n');
 
 	export let initNewChat: Function;
-	export let onTemporaryChange: ((value: boolean) => void) | null = null;
 	export let liveParticipants: { id: string; name: string }[] = [];
 	export let scrollTop = 0;
 
@@ -71,18 +69,15 @@
 {#snippet renderTemporaryChatToggle()}
 	{#if $user?.role === 'user' ? ($user?.permissions?.chat?.temporary ?? true) && !($user?.permissions?.chat?.temporary_enforced ?? false) : true}
 		{#if !chat?.id}
-			<Tooltip content={$i18n.t(`Temporary Chat`)}>
+			<Tooltip content={`${$i18n.t('Temporary Chat')}: ${later}`} className="flex cursor-not-allowed">
 				<button
-					class="flex size-6 cursor-pointer items-center justify-center rounded-lg text-base-500 transition hover:bg-base-50/40 hover:text-base-700 dark:text-base-400 dark:hover:bg-base-800/40 dark:hover:text-base-200"
+					type="button"
+					class="pointer-events-none flex size-6 items-center justify-center rounded-lg text-base-500 opacity-40 dark:text-base-400"
 					id="temporary-chat-button"
-					on:click={() => onTemporaryChange?.(!$temporaryChat)}
-					aria-label={$i18n.t(`Temporary Chat`)}
+					disabled
+					aria-label={`${$i18n.t('Temporary Chat')}: ${later}`}
 				>
-					{#if $temporaryChat}
-						<ChatBubbleDottedChecked className="size-4" strokeWidth="1.5" />
-					{:else}
-						<ChatBubbleDotted className="size-4" strokeWidth="1.5" />
-					{/if}
+					<ChatBubbleDotted className="size-4" strokeWidth="1.5" />
 				</button>
 			</Tooltip>
 		{/if}

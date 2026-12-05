@@ -248,7 +248,7 @@
 			)
 		: false;
 	$: canToggleTemporary =
-		(!embedded || onTemporaryChange !== null) &&
+		onTemporaryChange !== null &&
 		!chatId &&
 		($_user?.role === 'admin' ||
 			($_user?.role === 'user' &&

@@ -298,25 +298,6 @@
 	$: chatContainerId = embedded ? `note-chat-container-${instanceId}` : 'chat-container';
 	$: messageInputDropzoneId = embedded ? `note-chat-input-dropzone-${instanceId}` : 'chat-pane';
 	$: dropzoneId = tabbed ? chatContainerId : messageInputDropzoneId;
-	const onTemporaryChange = tabbed
-		? (value: boolean) => {
-				if (!processing) temporaryChat.set(value);
-			}
-		: embedded
-			? null
-			: async (value: boolean) => {
-					const search =
-						value === ($settings?.temporaryChatByDefault ?? false)
-							? ''
-							: `?temporary-chat=${value}`;
-					if (location.pathname !== '/' && !location.pathname.startsWith('/folders/')) {
-						await goto(`/${search}`);
-						return;
-					}
-					window.history.replaceState(window.history.state, '', `${location.pathname}${search}`);
-					if ($chatId) await initNewChat({ temporary: value });
-					else temporaryChat.set(value);
-				};
 
 	const eventTarget = new EventTarget();
 
@@ -6470,7 +6451,6 @@
 							{history}
 							title={$chatTitle}
 							{initNewChat}
-							{onTemporaryChange}
 							{deleteChatHandler}
 							onSaveTempChat={async () => {
 								try {
@@ -6607,7 +6587,6 @@
 										{machineSkills}
 										{messagesContainerId}
 										{inputId}
-										{onTemporaryChange}
 										bind:machineContext
 										{typingUsers}
 										on:typing={(event) => emitTyping(event.detail)}
@@ -6734,7 +6713,6 @@
 										{machineSkills}
 										{messagesContainerId}
 										{inputId}
-										{onTemporaryChange}
 										bind:machineContext
 										{typingUsers}
 										on:typing={(event) => emitTyping(event.detail)}
@@ -6816,7 +6794,6 @@
 										: $i18n.t('This machine is offline or not shared with you')}
 									{machineSkills}
 									chatId={$chatId}
-									{onTemporaryChange}
 									bind:machineContext
 									bind:selectedModelIdx
 									{history}
