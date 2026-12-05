@@ -3531,7 +3531,7 @@
 		chatId.set(chatIdProp || $chatId);
 		noteChatDebug('loadChat set active chat id');
 
-		if ($temporaryChat) {
+		if ($temporaryChat && switching) {
 			noteChatDebug('loadChat disabling temporary chat');
 			temporaryChat.set(false);
 		}

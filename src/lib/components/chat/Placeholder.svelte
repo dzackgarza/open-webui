@@ -30,6 +30,7 @@
 	import EyeSlash from '$lib/components/icons/EyeSlash.svelte';
 	import MessageInput from './MessageInput.svelte';
 	import FolderPlaceholder from './Placeholder/FolderPlaceholder.svelte';
+	import CosTemporaryChoice from './CosTemporaryChoice.svelte';
 	import { getChatContext } from '$lib/components/chat/context';
 
 	const { models: _models, temporary } = getChatContext();
@@ -215,6 +216,9 @@
 				<EyeSlash strokeWidth="2" className="size-3.5" />{$i18n.t('Temporary Chat')}
 			</div>
 		</Tooltip>
+		<div class="mt-2 flex justify-center">
+			<CosTemporaryChoice />
+		</div>
 	{/if}
 
 	{#if $selectedFolder}

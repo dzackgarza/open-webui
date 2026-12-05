@@ -19,6 +19,7 @@
 	} from '$lib/utils/localizedContent';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import EyeSlash from '$lib/components/icons/EyeSlash.svelte';
+	import CosTemporaryChoice from './CosTemporaryChoice.svelte';
 	import { getChatContext } from '$lib/components/chat/context';
 	import { firstNameOf, getGreeting } from '$lib/utils/greeting';
 
@@ -49,16 +50,13 @@
 	$: selectedModelDescription =
 		$config?.license_metadata?.chat_placeholder_description ||
 		resolveLocalizedModelDescription(selectedModel, $i18n.language);
-	// Time-of-day greeting, unless the model (or license) gives the placeholder a description.
 	$: firstName = firstNameOf($user?.name);
 	$: showGreeting = !!firstName && !selectedModelDescription;
 	$: greeting = getGreeting((key, options) => $i18n.t(key, options), firstName);
-	// The model's own suggestions come first, then recent chats, then the default suggestions.
 	$: modelSuggestionPrompts =
 		resolveLocalizedModelPromptSuggestions(atSelectedModel, $i18n.language) ??
 		resolveLocalizedModelPromptSuggestions(models[selectedModelIdx], $i18n.language);
 	$: showRecentChats = !modelSuggestionPrompts?.length && ($recentChats?.length ?? 0) > 0;
-	// Until recent chats first load, show neither rather than flash the defaults.
 	$: waitingForRecentChats = !modelSuggestionPrompts?.length && $recentChats === null;
 	$: selectedSuggestionPrompts =
 		modelSuggestionPrompts ??
@@ -127,6 +125,9 @@
 					<EyeSlash strokeWidth="2" className="size-3.5" />{$i18n.t('Temporary Chat')}
 				</div>
 			</Tooltip>
+			<div class="mt-2 flex justify-start">
+				<CosTemporaryChoice />
+			</div>
 		{/if}
 
 		<div
@@ -179,7 +180,6 @@
 			</div>
 		</div>
 
-		<!-- Held at the height of either list, so the centred block doesn't jump when it arrives. -->
 		<div class=" w-full min-h-[10.5rem]" in:fade={{ duration: 200, delay: 300 }}>
 			{#if showRecentChats}
 				<div in:fade={{ duration: 150 }}>

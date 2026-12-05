@@ -6,7 +6,8 @@
 	import DropdownSub from '$lib/components/common/DropdownSub.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import EllipsisHorizontal from '$lib/components/icons/EllipsisHorizontal.svelte';
-	import { branchRequest } from '$lib/cos';
+	import { branchRequest, later } from '$lib/cos';
+	import { temporaryChat } from '$lib/stores';
 
 	const i18n = getContext('i18n');
 
@@ -36,18 +37,30 @@
 				<button role="menuitem" slot="trigger" draggable="false" class={item}>
 					<div class="flex items-center">{$i18n.t('Branch conversation')}</div>
 				</button>
-				<button
-					role="menuitem"
-					draggable="false"
-					class={item}
-					on:click={() => {
-						show = false;
-						branchRequest.set({ conversation: chatId, message: messageId });
-						void goto('/');
-					}}
-				>
-					<div class="flex items-center">{$i18n.t('Branch in new chat')}</div>
-				</button>
+				{#if $temporaryChat}
+					<button
+						role="menuitem"
+						draggable="false"
+						class="{item} cursor-not-allowed opacity-40"
+						disabled
+						aria-label={`${$i18n.t('Branch in new chat')}: ${later}`}
+					>
+						<div class="flex items-center">{$i18n.t('Branch in new chat')}</div>
+					</button>
+				{:else}
+					<button
+						role="menuitem"
+						draggable="false"
+						class={item}
+						on:click={() => {
+							show = false;
+							branchRequest.set({ conversation: chatId, message: messageId });
+							void goto('/');
+						}}
+					>
+						<div class="flex items-center">{$i18n.t('Branch in new chat')}</div>
+					</button>
+				{/if}
 			</DropdownSub>
 		</DropdownMenu>
 	</div>

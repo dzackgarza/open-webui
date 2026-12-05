@@ -1,6 +1,6 @@
 import { derived, get, readable, writable } from 'svelte/store';
 import { v4 as uuidv4 } from 'uuid';
-import { chatId as openChat, chatTitle } from '$lib/stores';
+import { chatId as openChat, chatTitle, temporaryChat } from '$lib/stores';
 import { setTheme } from '$lib/utils/theme';
 
 type Summary = {
@@ -61,6 +61,7 @@ export type Send = {
 	at: number;
 	started: number;
 	seen: number;
+	temporary?: boolean;
 };
 
 const nonce = document.querySelector<HTMLMetaElement>('meta[name=cos-chat-nonce]')!.content;
@@ -204,6 +205,7 @@ export const powers = [
 ] as const;
 export type Power = (typeof powers)[number][0];
 export const power = writable<Power | null>(null);
+export const temporaryPersonalization = writable<'personalized' | 'unpersonalized'>('personalized');
 type View = {
 	theme: 'system' | 'light' | 'dark';
 	ctrlEnterToSend: boolean;
@@ -275,10 +277,11 @@ export const branchOf = async ({ conversation, message }: Branch) => {
 };
 const start = async (
 	item: Pick<Send, 'kind' | 'chat' | 'message' | 'parent' | 'sent'>,
-	body: Record<string, string | null | Branch | Attachment[]>
+	body: Record<string, string | null | Branch | Attachment[]>,
+	temporary = false
 ) => {
 	const operation = uuidv4();
-	learn({ ...item, operation, state: 'prepared', reason: null, text: '' }, true);
+	learn({ ...item, operation, state: 'prepared', reason: null, text: '', temporary }, true);
 	const mark = seen;
 	try {
 		const receipt = await local('/api/send', {
@@ -310,16 +313,19 @@ export const send = (
 	replaces: string | null = null,
 	branchFrom: Branch | null = null,
 	attachments: Attachment[] = []
-) =>
-	replaces
+) => {
+	const temporary = !replaces && get(temporaryChat) ? get(temporaryPersonalization) : null;
+	return replaces
 		? start(
 				{ kind: 'regenerate', chat, message: null, parent, sent: text },
 				{ parentId: parent, replaces }
 			)
 		: start(
 				{ kind: 'next', chat, message: null, parent, sent: text },
-				{ parentId: parent, text, attachments, ...(branchFrom ? { branchFrom } : {}) }
+				{ parentId: parent, text, attachments, temporary, ...(branchFrom ? { branchFrom } : {}) },
+				temporary !== null
 			);
+};
 export const retryOf = (failed: Send | undefined) =>
 	failed &&
 	failed.state === 'refused' &&
@@ -335,7 +341,8 @@ export const retryOf = (failed: Send | undefined) =>
 						parent: failed.message,
 						sent: failed.sent
 					},
-					{ parentId: failed.message }
+					{ parentId: failed.message },
+					failed.temporary === true
 				)
 		: null;
 export const openSend = derived([openChat, sends], ([$open, $sends]) => {
@@ -372,7 +379,7 @@ export const chatMarks = derived([sends, unread], ([$sends, $unread]) => {
 		{ running: boolean; needsInput: boolean; unread: boolean; at: number; failed: Send | null }
 	> = {};
 	for (const item of Object.values($sends))
-		if (item.chat)
+		if (item.chat && !item.temporary)
 			marks[item.chat] = {
 				running: ['accepted', 'streaming'].includes(item.state),
 				needsInput: withRetry.includes(item.state),
@@ -390,8 +397,12 @@ export const chatMarks = derived([sends, unread], ([$sends, $unread]) => {
 	);
 });
 
-const notify = async (id: string) => {
+const notify = async (id: string, temporary: boolean) => {
 	if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+	if (temporary) {
+		new Notification('Temporary chat', { body: 'The reply ended.', tag: id });
+		return;
+	}
 	const { title } = await local(`/api/status?id=${id}`);
 	new Notification(title ?? 'ChatGPT', { body: 'The reply ended.', tag: id });
 };
@@ -408,6 +419,23 @@ void local('/api/view').then((view: View) => {
 			void keepView({ unread: value });
 		}
 	});
+});
+
+let temporaryStarted = false;
+temporaryChat.subscribe((temporary) => {
+	if (!temporaryStarted) {
+		temporaryStarted = true;
+		return;
+	}
+	if (temporary) return;
+	const chat = get(openChat);
+	const operation = get(openSend)?.operation ?? null;
+	if (!chat && !operation) return;
+	void local('/api/operation', {
+		kind: 'leave',
+		id: chat,
+		operation
+	}).catch((error: Error) => console.error('Unable to leave the temporary chat', error));
 });
 
 let started = false;
@@ -492,8 +520,8 @@ events.onmessage = ({ data }) => {
 				event.chat !== get(openChat) &&
 				['streaming', 'uncertain'].includes(known?.state ?? '')
 			) {
-				unread.update((ids) => new Map([...ids, [event.chat, Date.now()]]));
-				void notify(event.chat);
+				if (!event.temporary) unread.update((ids) => new Map([...ids, [event.chat, Date.now()]]));
+				void notify(event.chat, event.temporary === true);
 			}
 			window.dispatchEvent(new CustomEvent('cos-confirmed', { detail: event }));
 		}
