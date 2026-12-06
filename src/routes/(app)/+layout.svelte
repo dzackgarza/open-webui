@@ -314,10 +314,6 @@
 					console.log('Shortcut triggered: NAVIGATE_CHAT_DOWN');
 					event.preventDefault();
 					await navigateChat(1);
-				} else if (shortcut === Shortcut.TOGGLE_CONTROLS) {
-					console.log('Shortcut triggered: TOGGLE_CONTROLS');
-					event.preventDefault();
-					showTabs.set(!$showTabs);
 				} else if (shortcut === Shortcut.ARCHIVE_CHAT) {
 					event.preventDefault();
 					const id = $chatId;

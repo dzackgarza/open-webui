@@ -18,6 +18,7 @@
 		showSidebar,
 		showTabs,
 		showSearch,
+		showSettings,
 		mobile,
 		pinnedChats,
 		pinnedNotes,
@@ -93,7 +94,7 @@
 		$page.state.inboxUserId === $user?.id;
 	import InboxBadge from './InboxBadge.svelte';
 	import { inboxCount } from '$lib/stores/inbox';
-	import UserMenu from './Sidebar/UserMenu.svelte';
+	import SettingsIcon from '../icons/Settings.svelte';
 	import ChatItem from './Sidebar/ChatItem.svelte';
 	import Spinner from '../common/Spinner.svelte';
 	import Loader from '../common/Loader.svelte';
@@ -133,7 +134,6 @@
 	import GridIcon from '../icons/Grid.svelte';
 	import CubeIcon from '../icons/Cube.svelte';
 	import GlobeAltIcon from '../icons/GlobeAlt.svelte';
-	import ChartBarIcon from '../icons/ChartBar.svelte';
 	import ChatBubbleDottedIcon from '../icons/ChatBubbleDotted.svelte';
 	import BellIcon from '../icons/Bell.svelte';
 	import CosActivity from './CosActivity.svelte';
@@ -998,6 +998,14 @@
 		else await goto('/');
 	};
 
+	const openSettingsDialog = async () => {
+		showSettings.set(true);
+		if ($mobile) {
+			await tick();
+			showSidebar.set(false);
+		}
+	};
+
 	const isWindows = /Windows/i.test(navigator.userAgent);
 </script>
 
@@ -1233,48 +1241,22 @@
 			</div>
 
 			<div>
-				<Unavailable
-					variant="icon"
-					label={$i18n.t('Usage')}
-					reason={$i18n.t('The local service does not read usage')}
-					><ChartBarIcon className="size-4" strokeWidth="1.5" /></Unavailable
-				>
-				<div>
-					<div class=" flex justify-center items-center">
-						{#if $user !== undefined && $user !== null}
-							<UserMenu>
-								<button
-									type="button"
-									class=" cursor-pointer flex size-8.5 items-center justify-center transition group"
-									aria-label={$i18n.t('User menu')}
-								>
-									<div
-										class="self-center relative flex size-[calc(30px*var(--app-text-scale,1))] items-center justify-center rounded-lg transition group-hover:bg-base-100 dark:group-hover:bg-base-900"
-									>
-										<img
-											src="/user.png"
-											class="size-5.5 object-cover rounded-full"
-											alt={$i18n.t('Open User Profile Menu')}
-											aria-label={$i18n.t('Open User Profile Menu')}
-										/>
-
-										{#if $config?.features?.enable_user_status}
-											<div class="absolute -bottom-0.5 -right-0.5">
-												<span class="relative flex size-2.5">
-													<span
-														class="relative inline-flex size-2.5 rounded-full {true
-															? 'bg-green-500'
-															: 'bg-base-300 dark:bg-base-700'} border-2 border-base-0 dark:border-base-900"
-													></span>
-												</span>
-											</div>
-										{/if}
-									</div>
-								</button>
-							</UserMenu>
-						{/if}
-					</div>
-				</div>
+				<Tooltip content={$i18n.t('Settings')} placement="right">
+					<button
+						id="sidebar-rail-settings-button"
+						type="button"
+						class="cursor-pointer flex size-8.5 items-center justify-center transition group"
+						aria-label={$i18n.t('Settings')}
+						on:click={openSettingsDialog}
+					>
+						<div
+							class="self-center flex size-[calc(30px*var(--app-text-scale,1))] items-center justify-center rounded-lg transition group-hover:bg-base-100 dark:group-hover:bg-base-900"
+						>
+							<SettingsIcon className="size-4" strokeWidth="1.5" />
+							<HotkeyHint name="openSettings" className="sr-only" />
+						</div>
+					</button>
+				</Tooltip>
 			</div>
 		</div>
 	{/if}
@@ -1996,36 +1978,16 @@
 					></div>
 					<CosSyncStatus />
 					<div class="flex flex-col">
-						{#if $user !== undefined && $user !== null}
-							<UserMenu className="w-[calc(var(--sidebar-width)-1rem)]">
-								<button
-									type="button"
-									class=" flex items-center rounded-xl py-1.5 px-1.5 w-full hover:bg-base-100 dark:hover:bg-base-900 transition"
-								>
-									<div class=" self-center mr-3 relative flex-shrink-0">
-										<img
-											src="/user.png"
-											class="size-5.5 object-cover rounded-full"
-											alt={$i18n.t('Open User Profile Menu')}
-											aria-label={$i18n.t('Open User Profile Menu')}
-										/>
-
-										{#if $config?.features?.enable_user_status}
-											<div class="absolute -bottom-0.5 -right-0.5">
-												<span class="relative flex size-2.5">
-													<span
-														class="relative inline-flex size-2.5 rounded-full {true
-															? 'bg-green-500'
-															: 'bg-base-300 dark:bg-base-700'} border-2 border-base-0 dark:border-base-900"
-													></span>
-												</span>
-											</div>
-										{/if}
-									</div>
-									<div class=" self-center font-normal truncate">{$user?.name}</div>
-								</button>
-							</UserMenu>
-						{/if}
+						<button
+							id="sidebar-settings-button"
+							type="button"
+							class="flex items-center gap-3 rounded-xl py-1.5 px-1.5 w-full hover:bg-base-100 dark:hover:bg-base-900 transition"
+							on:click={openSettingsDialog}
+						>
+							<SettingsIcon className="size-4" strokeWidth="1.5" />
+							<span class="flex-1 text-left">{$i18n.t('Settings')}</span>
+							<HotkeyHint name="openSettings" />
+						</button>
 					</div>
 				</div>
 			</div>

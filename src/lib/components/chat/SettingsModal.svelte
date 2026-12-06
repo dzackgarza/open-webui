@@ -18,7 +18,6 @@
 	import General from './Settings/General.svelte';
 	import Notifications from './Settings/Notifications.svelte';
 	import Shortcuts from './Settings/Shortcuts.svelte';
-	import Audio from './Settings/Audio.svelte';
 	import DataControls from './Settings/DataControls.svelte';
 	import ArchivedChats from './Settings/ArchivedChats.svelte';
 	import LocalCopy from './Settings/LocalCopy.svelte';
@@ -26,10 +25,7 @@
 	import ChevronRight from '../icons/ChevronRight.svelte';
 	import DatabaseSettings from '../icons/DatabaseSettings.svelte';
 	import SettingsAlt from '../icons/SettingsAlt.svelte';
-	import UserCircle from '../icons/UserCircle.svelte';
-	import SoundHigh from '../icons/SoundHigh.svelte';
 	import InfoCircle from '../icons/InfoCircle.svelte';
-	import Face from '../icons/Face.svelte';
 	import AppNotification from '../icons/AppNotification.svelte';
 	import ArchiveBox from '../icons/ArchiveBox.svelte';
 	import ChevronLeft from '../icons/ChevronLeft.svelte';
@@ -117,15 +113,12 @@
 		shortcuts: $i18n.t('Basics'),
 		connections: $i18n.t('Services'),
 		tools: $i18n.t('Services'),
-		personalization: $i18n.t('Preferences'),
-		audio: $i18n.t('Preferences'),
 		data_controls: $i18n.t('Data'),
 		archived_chats: $i18n.t('Data'),
 		cos_shared: $i18n.t('Data'),
 		cos_cache: $i18n.t('Data'),
 		cos_sync: $i18n.t('Data'),
 		cos_log: $i18n.t('Data'),
-		account: $i18n.t('Profile'),
 		about: $i18n.t('Profile')
 	};
 	const settingGroupTitle = (tabId: string) => personalSettingGroups[tabId] ?? $i18n.t('General');
@@ -157,18 +150,6 @@
 			searchPrefixes: ['settings.personal.shortcuts.']
 		},
 		{
-			id: 'personalization',
-			titleKey: 'settings.personal.personalization.title',
-			title: $i18n.t('settings.personal.personalization.title'),
-			searchPrefixes: ['settings.personal.personalization.']
-		},
-		{
-			id: 'audio',
-			titleKey: 'settings.personal.audio.title',
-			title: $i18n.t('settings.personal.audio.title'),
-			searchPrefixes: ['settings.personal.audio.']
-		},
-		{
 			id: 'data_controls',
 			titleKey: 'settings.personal.dataControls.title',
 			title: $i18n.t('settings.personal.dataControls.title'),
@@ -188,12 +169,6 @@
 				['cos_log', 'Activity log']
 			] as const
 		).map(([id, title]) => ({ id, titleKey: title, title, searchPrefixes: [] })),
-		{
-			id: 'account',
-			titleKey: 'settings.personal.account.title',
-			title: $i18n.t('settings.personal.account.title'),
-			searchPrefixes: ['settings.personal.account.']
-		},
 		{
 			id: 'about',
 			titleKey: 'settings.personal.about.title',
@@ -220,8 +195,6 @@
 	const sectionNine = [
 		'general',
 		'shortcuts',
-		'account',
-		'personalization',
 		'archived_chats',
 		'data_controls',
 		'cos_shared',
@@ -435,32 +408,6 @@
 								<Keyboard className="size-3.5" strokeWidth="2" />
 								<span>{$i18n.t('settings.personal.shortcuts.title')}</span>
 							</button>
-						{:else if tabId === 'personalization'}
-							<button
-								role="tab"
-								aria-controls="tab-personalization"
-								aria-selected={selectedTab === 'personalization'}
-								class={tabButtonClass(selectedTab === 'personalization')}
-								on:click={() => {
-									selectTab('personalization');
-								}}
-							>
-								<Face className="size-3.5" strokeWidth="2" />
-								<span>{$i18n.t('settings.personal.personalization.title')}</span>
-							</button>
-						{:else if tabId === 'audio'}
-							<button
-								role="tab"
-								aria-controls="tab-audio"
-								aria-selected={selectedTab === 'audio'}
-								class={tabButtonClass(selectedTab === 'audio')}
-								on:click={() => {
-									selectTab('audio');
-								}}
-							>
-								<SoundHigh className="size-3.5" strokeWidth="2" />
-								<span>{$i18n.t('settings.personal.audio.title')}</span>
-							</button>
 						{:else if tabId === 'data_controls'}
 							<button
 								role="tab"
@@ -500,19 +447,6 @@
 								<DatabaseSettings className="size-3.5" strokeWidth="2" />
 								<span>{allSettings.find((tab) => tab.id === tabId)?.title}</span>
 							</button>
-						{:else if tabId === 'account'}
-							<button
-								role="tab"
-								aria-controls="tab-account"
-								aria-selected={selectedTab === 'account'}
-								class={tabButtonClass(selectedTab === 'account')}
-								on:click={() => {
-									selectTab('account');
-								}}
-							>
-								<UserCircle className="size-3.5" strokeWidth="2" />
-								<span>{$i18n.t('settings.personal.account.title')}</span>
-							</button>
 						{:else if tabId === 'about'}
 							<button
 								role="tab"
@@ -547,23 +481,12 @@
 				<Notifications {saveSettings} />
 			{:else if selectedTab === 'shortcuts'}
 				<Shortcuts {saveSettings} />
-			{:else if selectedTab === 'personalization'}
-				<LocalCopy group="cos_personalization" />
-			{:else if selectedTab === 'audio'}
-				<Audio
-					{saveSettings}
-					on:save={() => {
-						toast.success($i18n.t('Settings saved successfully!'));
-					}}
-				/>
 			{:else if selectedTab === 'data_controls'}
 				<DataControls {saveSettings} />
 			{:else if selectedTab === 'archived_chats'}
 				<ArchivedChats />
 			{:else if selectedTab === 'cos_shared' || selectedTab === 'cos_cache' || selectedTab === 'cos_sync' || selectedTab === 'cos_log'}
 				<LocalCopy group={selectedTab} />
-			{:else if selectedTab === 'account'}
-				<LocalCopy group="cos_account" />
 			{:else if selectedTab === 'about'}
 				<About />
 			{/if}

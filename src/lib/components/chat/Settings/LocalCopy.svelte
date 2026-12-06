@@ -9,8 +9,6 @@
 	import UserSettingSection from './UserSettingSection.svelte';
 
 	export let group:
-		| 'cos_account'
-		| 'cos_personalization'
 		| 'cos_shared'
 		| 'cos_cache'
 		| 'cos_sync'
@@ -48,8 +46,6 @@
 
 	const scopes: Scope[] = ['chat', 'all chats', 'activity log'];
 	const titles = {
-		cos_account: 'Account',
-		cos_personalization: 'Personalization',
 		cos_shared: 'Shared links',
 		cos_cache: 'Cache',
 		cos_sync: 'Synchronize',
@@ -87,7 +83,6 @@
 	let more = false;
 	let logChat = '';
 	let logScope: LogScope | null = null;
-	let refreshing = '';
 	let projects: Project[] = [];
 	let project = '';
 
@@ -155,15 +150,6 @@
 		}
 	};
 
-	const refresh = async () => {
-		try {
-			await local('/api/sync', { scope: 'account' });
-			refreshing = 'Reading the account from ChatGPT.';
-		} catch (error) {
-			refreshing = `Refresh failed: ${(error as Error).message} Nothing was read; the values shown are kept.`;
-		}
-	};
-
 	const clear = async () => {
 		if (!scope) return;
 		const body = scope === 'chat' ? { scope, id: $chatId } : { scope };
@@ -183,7 +169,6 @@
 	const upstream = (event: Event) => {
 		const detail = (event as CustomEvent<Run & { kind: string }>).detail;
 		if (detail?.kind === 'sync') run = detail;
-		if (detail?.kind === 'upstream') refreshing = '';
 		void read();
 	};
 	window.addEventListener('cos-upstream', upstream);
@@ -212,65 +197,7 @@
 			<p class="mb-3 text-xs text-red-600 dark:text-red-400" role="alert">{failure}</p>
 		{/if}
 
-		{#if group === 'cos_account'}
-			<UserSettingSection first>
-				{#if blocked}
-					<p class="text-xs text-base-500">Refresh is disabled. {blocked}</p>
-				{/if}
-				{#if account?.upstream.accountError}
-					<p id="cos-account-error" class="text-xs text-red-600 dark:text-red-400" role="alert">
-						The last read from ChatGPT failed: {account.upstream.accountError.replace(/\.$/, '')}. The values below are
-						from the last read that succeeded. {blocked ? '' : 'Refresh reads them again.'}
-					</p>
-				{/if}
-				<UserSettingRow label="Account">
-					<span class="text-xs text-base-700 dark:text-base-300">{account?.account ?? 'Not read'}</span>
-				</UserSettingRow>
-				<UserSettingRow label="Workspace">
-					<span class="text-xs text-base-700 dark:text-base-300"
-						>{account?.upstream.workspace ?? 'Not read'}</span
-					>
-				</UserSettingRow>
-				<UserSettingRow label="Plan">
-					<span class="text-xs text-base-700 dark:text-base-300">{account?.upstream.plan ?? 'Not read'}</span>
-				</UserSettingRow>
-				<p class="-mt-1 text-[0.6875rem] text-base-400 dark:text-base-500">
-					{account?.upstream.accountReadAt
-						? `Workspace and plan read at ${at(account.upstream.accountReadAt)}.`
-						: 'The service has not read the workspace and the plan from ChatGPT.'}
-				</p>
-				<UserSettingRow label="Session">
-					<span id="cos-session-state" class="text-xs text-base-700 dark:text-base-300"
-						>{account?.upstream.session ?? 'Not read'}</span
-					>
-				</UserSettingRow>
-				{#if account?.upstream.session === 'sign-in necessary'}
-					<p id="cos-sign-in-step" class="text-xs text-base-600 dark:text-base-300">
-						Sign in to ChatGPT in Chromium. The session timer writes a new session file, and the
-						service uses it at its next request.
-					</p>
-				{/if}
-				<UserSettingRow label="Read again from ChatGPT">
-					<button type="button" class={button} disabled={!!blocked} on:click={refresh}>Refresh</button>
-				</UserSettingRow>
-				<p class="-mt-1 text-[0.6875rem] text-base-400 dark:text-base-500">
-					Requests: one read of the account (accounts/check).
-				</p>
-				{#if refreshing}
-					<p class="text-xs text-base-600 dark:text-base-300" role="status">{refreshing}</p>
-				{/if}
-			</UserSettingSection>
-		{:else if group === 'cos_personalization'}
-			<UserSettingSection first>
-				{#each [['Custom instructions', 'Edit'], ['Memory', 'Manage']] as [item, action] (item)}
-					<UserSettingRow label={item}>
-						<Tooltip content={later} className="flex cursor-not-allowed">
-							<button type="button" class="pointer-events-none {button}" disabled>{action}</button>
-						</Tooltip>
-					</UserSettingRow>
-				{/each}
-			</UserSettingSection>
-		{:else if group === 'cos_shared'}
+		{#if group === 'cos_shared'}
 			<UserSettingSection first>
 				<UserSettingRow label="Shared links">
 					<Tooltip content={later} className="flex cursor-not-allowed">

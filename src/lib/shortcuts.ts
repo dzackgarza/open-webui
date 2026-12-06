@@ -47,7 +47,6 @@ export enum Shortcut {
 	OPEN_SETTINGS = 'openSettings',
 	SHOW_SHORTCUTS = 'showShortcuts',
 	TOGGLE_SIDEBAR = 'toggleSidebar',
-	TOGGLE_CONTROLS = 'toggleControls',
 	CLOSE_MODAL = 'closeModal',
 
 	FOCUS_INPUT = 'focusInput',
@@ -101,7 +100,6 @@ export const CONFIGURABLE_SHORTCUTS = [
 	Shortcut.OPEN_SETTINGS,
 	Shortcut.SHOW_SHORTCUTS,
 	Shortcut.TOGGLE_SIDEBAR,
-	Shortcut.TOGGLE_CONTROLS,
 	Shortcut.CLOSE_MODAL,
 	Shortcut.FOCUS_INPUT,
 	Shortcut.CLEAR_INPUT_SELECTIONS,
@@ -147,7 +145,6 @@ export const DEFAULT_KEYBINDINGS: KeybindingsMap = {
 	[Shortcut.OPEN_SETTINGS]: '',
 	[Shortcut.SHOW_SHORTCUTS]: 'Cmd+/',
 	[Shortcut.TOGGLE_SIDEBAR]: 'Cmd+Shift+S',
-	[Shortcut.TOGGLE_CONTROLS]: '',
 	[Shortcut.CLOSE_MODAL]: 'Escape',
 	[Shortcut.FOCUS_INPUT]: 'Shift+Escape',
 	[Shortcut.CLEAR_INPUT_SELECTIONS]: '',
@@ -436,12 +433,6 @@ export const shortcuts: ShortcutRegistry = {
 	[Shortcut.TOGGLE_SIDEBAR]: {
 		name: (t) => t('settings.personal.shortcuts.toggleSidebar.label'),
 		keys: ['mod', 'shift', 'S'],
-		category: 'Global',
-		configurable: true
-	},
-	[Shortcut.TOGGLE_CONTROLS]: {
-		name: (t) => t('settings.personal.shortcuts.toggleControls.label'),
-		keys: [],
 		category: 'Global',
 		configurable: true
 	},

@@ -16,6 +16,7 @@
 	import Unavailable from '../Unavailable.svelte';
 
 	export let align: 'start' | 'end' = 'start';
+	export let onEdit: (() => void) | null = null;
 
 	let show = false;
 </script>
@@ -44,6 +45,17 @@
 
 	<div slot="content">
 		<DropdownMenu className="min-w-[15rem]">
+			{#if onEdit}
+				<button
+					type="button"
+					role="menuitem"
+					class="flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-[0.8125rem] select-none cursor-pointer hover:bg-base-100 dark:hover:bg-base-900"
+					on:click={onEdit}
+				>
+					<EditPencil className="size-3.5" />
+					<span>{$i18n.t('Edit')}</span>
+				</button>
+			{/if}
 			<Unavailable label={$i18n.t('New chat in this project')}
 				><EditPencil className="size-3.5" /></Unavailable
 			>
