@@ -422,7 +422,7 @@ void local('/api/view').then((view: View) => {
 });
 
 const savingTemporary = new Set<string>();
-export const saveTemporary = async (chat: string): Promise<{ chat: string | null; error: string | null }> {
+export const saveTemporary = async (chat: string): Promise<{ chat: string | null; error: string | null }> => {
 	savingTemporary.add(chat);
 	try {
 		const result = await local('/api/operation', { kind: 'save', id: chat });
