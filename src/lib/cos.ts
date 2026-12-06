@@ -36,7 +36,7 @@ type Message = {
 	afterGap: boolean;
 	finish: string | null;
 };
-type Body = { id: string; title: string | null; currentId: string | null; messages: Message[] };
+type Body = { id: string; title: string | null; currentId: string | null; messages: Message[]; temporary: boolean };
 type Upstream = {
 	connection: string;
 	session: string;
@@ -669,9 +669,10 @@ const output = ({ id, text, steps: all }: Message) => {
 		...(text ? [{ type: 'message', id, content: [{ type: 'output_text', text }] }] : [])
 	];
 };
-const chat = ({ id, title, currentId, messages }: Body) => ({
+const chat = ({ id, title, currentId, messages, temporary }: Body) => ({
 	id,
 	title,
+	temporary,
 	user_id: user.id,
 	write_access: true,
 	chat: {

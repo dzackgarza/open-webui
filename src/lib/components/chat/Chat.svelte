@@ -3565,6 +3565,7 @@
 
 		if (loadedChat) {
 			chat = loadedChat;
+			if (loadedChat.temporary === true) temporaryChat.set(true);
 
 			const chatContent = chat.chat;
 			chatVariables = chat?.variables ?? {};
