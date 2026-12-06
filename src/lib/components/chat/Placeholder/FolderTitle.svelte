@@ -166,6 +166,8 @@
 	{#if folder && !readOnly}
 		<div class="flex shrink-0 items-center">
 			<FolderMenu
+				folderId={folder.id}
+				pinned={folder.pinned === true}
 				{onNewChat}
 				{onNewNote}
 				onEdit={() => {

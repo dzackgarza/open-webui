@@ -859,7 +859,7 @@
 						class="absolute z-10 right-2 hover-reveal pointer-coarse:opacity-100! pointer-coarse:pointer-events-auto! self-center flex items-center dark:text-base-300"
 						role="presentation"
 					>
-						<FolderMenu>
+						<FolderMenu {folderId} pinned={folders[folderId].pinned === true}>
 							<div
 								class="flex size-5 items-center justify-center self-center dark:hover:text-base-0 transition m-0 touch-auto"
 							>

@@ -14,9 +14,12 @@
 	import TrashIcon from '../icons/Trash.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Unavailable from '../Unavailable.svelte';
+	import { changePin } from '$lib/cos';
 
 	export let align: 'start' | 'end' = 'start';
 	export let onEdit: (() => void) | null = null;
+	export let folderId: string | null = null;
+	export let pinned = false;
 
 	let show = false;
 </script>
@@ -62,7 +65,19 @@
 			<Unavailable label={$i18n.t('Project settings')}
 				><SettingsIcon className="size-3.5" /></Unavailable
 			>
-			<Unavailable label={$i18n.t('Pin project')}><PinIcon className="size-3.5" /></Unavailable>
+			{#if folderId}
+				<button
+					type="button"
+					role="menuitem"
+					class="flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-[0.8125rem] select-none cursor-pointer hover:bg-base-100 dark:hover:bg-base-900"
+					on:click={() => changePin(folderId, 'project', !pinned)}
+				>
+					<PinIcon className="size-3.5" />
+					<span>{pinned ? $i18n.t('Unpin project') : $i18n.t('Pin project')}</span>
+				</button>
+			{:else}
+				<Unavailable label={$i18n.t('Pin project')}><PinIcon className="size-3.5" /></Unavailable>
+			{/if}
 			<Unavailable label={$i18n.t('Share project')}><ShareIcon className="size-3.5" /></Unavailable>
 			<Unavailable label={$i18n.t('Rename project')}
 				><EditPencil className="size-3.5" /></Unavailable

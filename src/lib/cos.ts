@@ -211,6 +211,7 @@ type View = {
 	ctrlEnterToSend: boolean;
 	power: Power | null;
 	unread: { id: string; at: number }[];
+	pins: { kind: 'chat' | 'project'; id: string; at: number }[];
 };
 export const keepView = async (value: Partial<View>) => (await local('/api/view', value)) as View;
 export const choosePower = (value: Power) => {
@@ -591,6 +592,13 @@ const pending = (id: string, on: boolean) =>
 	pendingChanges.update((ids) =>
 		on ? new Set([...ids, id]) : new Set([...ids].filter((other) => other !== id))
 	);
+export const changePin = async (id: string, kind: 'chat' | 'project', wanted: boolean) => {
+	const view = (await local('/api/view')) as View;
+	const pins = view.pins.filter((pin) => pin.kind !== kind || pin.id !== id);
+	if (wanted) pins.push({ kind, id, at: Date.now() });
+	await keepView({ pins });
+	window.dispatchEvent(new Event('cos-list'));
+};
 const operation = async (action: {
 	kind: string;
 	id: string;
@@ -599,8 +607,14 @@ const operation = async (action: {
 	deleteFiles?: boolean | null;
 	node?: string;
 }) => {
-	pending(action.id, true);
-	const result = await local('/api/operation', action).catch((error: Error) => {
+	if (action.kind === 'pin' || action.kind === 'unpin') {
+		await changePin(action.id, 'chat', action.kind === 'pin');
+	} else {
+		pending(action.id, true);
+	}
+	const result = action.kind === 'pin' || action.kind === 'unpin'
+		? { state: 'confirmed' }
+		: await local('/api/operation', action).catch((error: Error) => {
 		pending(action.id, false);
 		throw error;
 	});
@@ -878,9 +892,10 @@ const routes: [string, RegExp, Answer][] = [
 		'GET',
 		/^\/api\/v1\/folders\/$/,
 		async () =>
-			(await local('/api/projects')).items.map(({ id, name }: { id: string; name: string }) => ({
+			(await local('/api/projects')).items.map(({ id, name, pinned }: { id: string; name: string; pinned: boolean }) => ({
 				id,
 				name,
+				pinned,
 				parent_id: null
 			}))
 	],
