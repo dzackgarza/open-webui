@@ -123,9 +123,9 @@
 					class="flex size-6 cursor-pointer items-center justify-center rounded-lg text-base-500 transition hover:bg-base-50/40 hover:text-base-700 dark:text-base-400 dark:hover:bg-base-800/40 dark:hover:text-base-200"
 					id="save-temporary-chat-button"
 					on:click={async () => {
-						const reason = await saveTemporary($chatId);
-						if (reason) toast.error(reason);
-						else await goto(`/c/${$chatId}`);
+						const saved = await saveTemporary($chatId);
+						if (saved.error) toast.error(saved.error);
+						else if (saved.chat) await goto(`/c/${saved.chat}`);
 					}}
 					aria-label={$i18n.t('Save Chat')}
 				>
