@@ -86,8 +86,6 @@
 
 	export let className = '';
 
-	export let deleteFolderContents = true;
-
 	export let parentDragged = false;
 
 	export let onDelete = () => {};
@@ -456,7 +454,7 @@
 	let showDeleteConfirm = false;
 
 	const deleteHandler = async () => {
-		const res = await deleteFolderById(localStorage.token, folderId, deleteFolderContents).catch(
+		const res = await deleteFolderById(localStorage.token, folderId, false).catch(
 			(error) => {
 				toast.error(`${error}`);
 				return null;
@@ -690,18 +688,6 @@
 			NAME: folders[folderId].name
 		})}
 	</div>
-
-	<div class="flex items-center gap-1.5">
-		<input
-			aria-label={$i18n.t('Delete all contents inside this folder')}
-			type="checkbox"
-			bind:checked={deleteFolderContents}
-		/>
-
-		<div class="text-xs text-base-500">
-			{$i18n.t('Delete all contents inside this folder')}
-		</div>
-	</div>
 </DeleteConfirmDialog>
 
 <FolderShareModal bind:show={showShareModal} folder={folders[folderId]} />
@@ -859,7 +845,16 @@
 						class="absolute z-10 right-2 hover-reveal pointer-coarse:opacity-100! pointer-coarse:pointer-events-auto! self-center flex items-center dark:text-base-300"
 						role="presentation"
 					>
-						<FolderMenu {folderId} pinned={folders[folderId].pinned === true}>
+						<FolderMenu
+							{folderId}
+							pinned={folders[folderId].pinned === true}
+							onEdit={renameHandler}
+							onDelete={() => (showDeleteConfirm = true)}
+							onCreateSubFolder={() => {
+								createSubFolderParentId = folderId;
+								showCreateSubFolderModal = true;
+							}}
+						>
 							<div
 								class="flex size-5 items-center justify-center self-center dark:hover:text-base-0 transition m-0 touch-auto"
 							>

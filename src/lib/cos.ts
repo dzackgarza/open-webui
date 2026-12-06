@@ -11,7 +11,28 @@ type Summary = {
 	archived: boolean;
 	fragment?: string | null;
 };
-type Project = { id: string; name: string };
+type Project = {
+	id: string;
+	name: string;
+	parent: string | null;
+	position: number;
+	observedId: string | null;
+	count: number;
+	pinned: boolean;
+};
+const projectRow = (project: Project) => ({
+	id: project.id,
+	name: project.name,
+	parent_id: project.parent,
+	position: project.position,
+	observed_id: project.observedId,
+	chat_count: project.count,
+	pinned: project.pinned,
+	data: { description: '' },
+	meta: {}
+});
+const organize = async (action: object) =>
+	((await local('/api/organize', action)).items as Project[]).map(projectRow);
 type Step =
 	| { kind: 'reasoning'; id: string; text: string; seconds: number | null }
 	| { kind: 'call'; id: string; name: string; arguments: string }
@@ -891,22 +912,52 @@ const routes: [string, RegExp, Answer][] = [
 	[
 		'GET',
 		/^\/api\/v1\/folders\/$/,
-		async () =>
-			(await local('/api/projects')).items.map(({ id, name, pinned }: { id: string; name: string; pinned: boolean }) => ({
-				id,
-				name,
-				pinned,
-				parent_id: null
-			}))
+		async () => (await local('/api/projects')).items.map(projectRow)
+	],
+	[
+		'POST',
+		/^\/api\/v1\/folders\/$/,
+		async (_query, _id, body) => {
+			const input = JSON.parse(body);
+			const before = new Set((await local('/api/projects')).items.map((project: Project) => project.id));
+			const projects = await organize({ kind: 'project.new', name: input.name, parent: input.parent_id ?? null });
+			const created = projects.find((project) => !before.has(project.id));
+			return created ?? projects.find((project) => project.name === input.name && project.parent_id === (input.parent_id ?? null));
+		}
+	],
+	[
+		'POST',
+		/^\/api\/v1\/folders\/([^/]+)\/update$/,
+		async (_query, id, body) => {
+			const input = JSON.parse(body);
+			return (await organize({ kind: 'project.rename', id, name: input.name })).find((project) => project.id === id);
+		}
+	],
+	[
+		'POST',
+		/^\/api\/v1\/folders\/([^/]+)\/update\/parent$/,
+		async (_query, id, body) => {
+			const parent = JSON.parse(body).parent_id ?? null;
+			const siblings = (await local('/api/projects')).items.filter((project: Project) => project.parent === parent && project.id !== id);
+			return (await organize({ kind: 'project.move', id, parent, position: siblings.length })).find((project) => project.id === id);
+		}
+	],
+	[
+		'DELETE',
+		/^\/api\/v1\/folders\/([^/]+)$/,
+		async (_query, id) => {
+			await organize({ kind: 'project.delete', id });
+			return true;
+		}
 	],
 	[
 		'GET',
-		/^\/api\/v1\/folders\/(g-p-[0-9a-f]+)$/,
+		/^\/api\/v1\/folders\/([^/]+)$/,
 		async (_query, id) => {
 			const { items } = await local('/api/projects');
 			const project = items.find((item: Project) => item.id === id);
 			if (!project) throw new Error('The replica has no project with this id.');
-			return { id, name: project.name, parent_id: null, user_id: user.id };
+			return { ...projectRow(project), user_id: user.id };
 		}
 	],
 	[
@@ -946,8 +997,11 @@ const routes: [string, RegExp, Answer][] = [
 	[
 		'POST',
 		/^\/api\/v1\/chats\/([0-9a-f-]{36})\/folder$/,
-		(_query, id, body) =>
-			operation({ kind: 'move', id, project: JSON.parse(body).folder_id ?? null })
+		async (_query, id, body) => {
+			const project = JSON.parse(body).folder_id ?? null;
+			await organize({ kind: 'chat.place', chats: [id], project, position: null });
+			return { id, folder_id: project };
+		}
 	],
 	[
 		'DELETE',

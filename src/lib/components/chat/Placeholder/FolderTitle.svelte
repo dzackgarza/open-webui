@@ -45,7 +45,6 @@
 	let showCreateSubFolderModal = false;
 	let showShareModal = false;
 	let showDeleteConfirm = false;
-	let deleteFolderContents = true;
 
 	const updateHandler = async ({ name, meta, data }) => {
 		const targetFolder = folder;
@@ -99,7 +98,7 @@
 		const res = await deleteFolderById(
 			localStorage.token,
 			targetFolder.id,
-			deleteFolderContents
+			false
 		).catch((error) => {
 			toast.error(`${error}`);
 			return null;
@@ -231,16 +230,6 @@
 			})}
 		</div>
 
-		<div class="flex items-center gap-1.5">
-			<input
-				aria-label={$i18n.t('Delete all contents inside this folder')}
-				type="checkbox"
-				bind:checked={deleteFolderContents}
-			/>
 
-			<div class="text-xs text-base-500">
-				{$i18n.t('Delete all contents inside this folder')}
-			</div>
-		</div>
 	</DeleteConfirmDialog>
 {/if}

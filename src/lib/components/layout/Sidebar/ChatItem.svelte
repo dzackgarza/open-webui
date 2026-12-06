@@ -145,6 +145,13 @@
 					: ' hover:bg-base-100 dark:hover:bg-base-900 group-hover:bg-base-100 dark:group-hover:bg-base-900'
 	}  whitespace-nowrap text-ellipsis transition`;
 
+	const dragChatHandler = (event: DragEvent) => {
+		if (readonly || !event.dataTransfer) return;
+		event.dataTransfer.setData('text/plain', JSON.stringify({ type: 'chat', id }));
+		event.dataTransfer.setData('application/x-open-webui-drag', '');
+		event.dataTransfer.setData('application/x-open-webui-chat', id);
+	};
+
 	const selectChatHandler = (event?: MouseEvent) => {
 		if (event && chatSelection && !event.metaKey && !event.ctrlKey && !event.altKey) {
 			if (event.shiftKey || selecting) {
@@ -444,6 +451,8 @@
 	id="sidebar-chat-group"
 	data-sidebar-chat-id={id}
 	data-sidebar-chat-readonly={readonly}
+	draggable={!readonly}
+	on:dragstart={dragChatHandler}
 	bind:this={itemElement}
 	class=" w-full {className} relative group"
 	on:mouseenter={() => {
@@ -531,7 +540,7 @@
 				on:pointerdown={pressChatHandler}
 				on:click={selectChatHandler}
 				on:dblclick={renameChatFromDoubleClick}
-				draggable="false"
+				draggable={!readonly}
 			>
 				{@render chatItemContent()}
 			</a>
