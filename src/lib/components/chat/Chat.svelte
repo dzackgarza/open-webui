@@ -3531,13 +3531,12 @@
 		}
 		const initialHistory = { ...history, messages: { ...history.messages } };
 		noteChatDebug('loadChat start');
-		chatId.set(chatIdProp || $chatId);
-		noteChatDebug('loadChat set active chat id');
-
 		if ($temporaryChat && switching) {
 			noteChatDebug('loadChat disabling temporary chat');
 			temporaryChat.set(false);
 		}
+		chatId.set(chatIdProp || $chatId);
+		noteChatDebug('loadChat set active chat id');
 
 		const id = $chatId;
 		const cached = switching && !$chatRequestQueues[id]?.length ? getCachedChat(id) : null;
