@@ -2194,7 +2194,6 @@
 								<div class="ml-1 self-end flex items-center">
 									<InputMenu
 										bind:show={showInputMenu}
-										{closeOnOutsideClick}
 										bind:files
 										selectedModels={selectedModelIds}
 										fileUploadCapableModels={getFilesystemUploadMachine($selectedMachineId, $machines)

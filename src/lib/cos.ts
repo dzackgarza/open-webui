@@ -57,7 +57,7 @@ type Message = {
 	afterGap: boolean;
 	finish: string | null;
 };
-type Body = { id: string; title: string | null; currentId: string | null; messages: Message[] };
+type Body = { id: string; title: string | null; currentId: string | null; messages: Message[]; temporary: boolean };
 type Upstream = {
 	connection: string;
 	session: string;
@@ -444,7 +444,7 @@ void local('/api/view').then((view: View) => {
 });
 
 const savingTemporary = new Set<string>();
-export const saveTemporary = async (chat: string): Promise<{ chat: string | null; error: string | null }> {
+export const saveTemporary = async (chat: string): Promise<{ chat: string | null; error: string | null }> => {
 	savingTemporary.add(chat);
 	try {
 		const result = await local('/api/operation', { kind: 'save', id: chat });
@@ -704,9 +704,10 @@ const output = ({ id, text, steps: all }: Message) => {
 		...(text ? [{ type: 'message', id, content: [{ type: 'output_text', text }] }] : [])
 	];
 };
-const chat = ({ id, title, currentId, messages }: Body) => ({
+const chat = ({ id, title, currentId, messages, temporary }: Body) => ({
 	id,
 	title,
+	temporary,
 	user_id: user.id,
 	write_access: true,
 	chat: {
