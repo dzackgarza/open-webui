@@ -49,7 +49,6 @@
 
 	import {
 		deleteFolderById,
-		updateFolderIsExpandedById,
 		updateFolderById,
 		updateFolderParentIdById,
 		createNewFolder,
@@ -406,7 +405,6 @@
 
 	onMount(async () => {
 		window.addEventListener('cos-project', reveal);
-		open = folders[folderId].is_expanded;
 		folderRegistry[folderId] = {
 			setFolderItems,
 			setChatActive: (id) => {
@@ -513,24 +511,6 @@
 			}
 			dispatch('update');
 		}
-	};
-
-	const isExpandedUpdateHandler = async () => {
-		const res = await updateFolderIsExpandedById(localStorage.token, folderId, open).catch(
-			(error) => {
-				toast.error(`${error}`);
-				return null;
-			}
-		);
-	};
-
-	let isExpandedUpdateTimeout;
-
-	const isExpandedUpdateDebounceHandler = () => {
-		clearTimeout(isExpandedUpdateTimeout);
-		isExpandedUpdateTimeout = setTimeout(() => {
-			isExpandedUpdateHandler();
-		}, 500);
 	};
 
 	let chats = null;
@@ -761,7 +741,6 @@
 						e.stopPropagation();
 						e.stopImmediatePropagation();
 						open = !open;
-						isExpandedUpdateDebounceHandler();
 					}}
 				>
 					{#if folders[folderId]?.meta?.icon}
@@ -830,7 +809,6 @@
 							on:click={(e) => {
 								e.stopPropagation();
 								open = !open;
-								isExpandedUpdateDebounceHandler();
 							}}
 						>
 							<div class="min-w-0 truncate">
