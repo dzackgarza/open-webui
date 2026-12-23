@@ -219,7 +219,7 @@ const ago = (time: string, now: number) => {
 	if (minutes < 1) return 'just now';
 	if (minutes < 60) return `${minutes} min ago`;
 	if (minutes < 1440) return `${Math.floor(minutes / 60)} h ago`;
-	return new Date(time).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+	return statsTime(time);
 };
 export const syncStatus = derived([upstream, clock], ([$upstream, now]) => {
 	if (!$upstream) return null;
