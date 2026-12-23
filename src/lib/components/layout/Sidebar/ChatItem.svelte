@@ -376,7 +376,7 @@
 </script>
 
 {#snippet chatItemContent()}
-	<ChatBubble className="ml-0.5 mr-2.5 size-3.5 shrink-0" strokeWidth="2" />
+	<ChatBubble className="-ml-px mr-2.5 size-3.5 shrink-0" strokeWidth="2" />
 	{#if pendingApproval || active || unread || mark || $pendingChanges.has(id)}
 		<div class="shrink-0 self-center pr-2">
 			<div class="size-3 flex items-center justify-center">
