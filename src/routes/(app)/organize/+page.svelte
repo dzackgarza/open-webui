@@ -257,6 +257,7 @@
 	button:hover, tbody tr:hover { background: color-mix(in srgb, currentColor 6%, transparent); }
 	button[aria-pressed=true], tr[aria-selected=true] { background: color-mix(in srgb, currentColor 13%, transparent); }
 	td { padding: .7rem .6rem; border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent); }
+	th, td:nth-child(n + 3) { white-space: nowrap; }
 	tbody tr { cursor: pointer; user-select: none; }
 	:disabled { opacity: .55; }
 </style>

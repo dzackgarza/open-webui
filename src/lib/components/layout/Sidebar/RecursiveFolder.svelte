@@ -917,7 +917,7 @@
 						</div>
 					{/if}
 
-					{#if chats !== null && chats.length === 0 && !chatsLoading}
+					{#if chats !== null && chats.length === 0 && !chatsLoading && !folders[folderId]?.childrenIds?.length}
 						<div class="px-2 py-0.5 text-[0.6875rem] text-base-400 dark:text-base-600">
 							{$i18n.t('This project has no chats in the local copy.')}
 						</div>
