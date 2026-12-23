@@ -20,6 +20,7 @@
 	import { slide } from 'svelte/transition';
 
 	import Tooltip from '../common/Tooltip.svelte';
+	import CosExport from './CosExport.svelte';
 	import AdjustmentsHorizontal from '../icons/AdjustmentsHorizontal.svelte';
 
 	import PencilSquare from '../icons/PencilSquare.svelte';
@@ -158,6 +159,7 @@
 	{/if}
 
 	{#if !tabbed}{@render chatStatus?.()}{/if}
+	<CosExport id={$chatId} />
 	{@render chatMenu?.()}
 {/snippet}
 

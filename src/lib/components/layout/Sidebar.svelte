@@ -137,6 +137,7 @@
 	import ChatBubbleDottedIcon from '../icons/ChatBubbleDotted.svelte';
 	import BellIcon from '../icons/Bell.svelte';
 	import CosActivity from './CosActivity.svelte';
+	import OrganizeIcon from '$lib/components/icons/Folder.svelte';
 	import CosSyncStatus from './CosSyncStatus.svelte';
 	import SparklesIcon from './Sidebar/icons/Sparkles.svelte';
 	import PlusIcon from './Sidebar/icons/Plus.svelte';
@@ -1424,6 +1425,12 @@
 							<Unavailable variant="row" label={$i18n.t('Dot')}
 								><ChatBubbleDottedIcon className="size-4" strokeWidth="1.5" /></Unavailable
 							>
+						</div>
+						<div class="px-1">
+							<button class="flex w-full items-center gap-2 rounded-xl px-2 py-1.5 text-[0.8125rem] hover:bg-base-100 dark:hover:bg-base-900"
+								on:click={() => goto('/organize', { state: { returnTo: location.pathname + location.search } })}>
+								<OrganizeIcon /> Organize
+							</button>
 						</div>
 						<div class="px-1 flex text-base-700 dark:text-base-300">
 							<button

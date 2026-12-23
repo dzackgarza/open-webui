@@ -632,6 +632,11 @@
 		return optionsPromise;
 	}
 	async function fetchOptions() {
+		if (localStorage.token === 'local') {
+			optionsReady = true;
+			optionsError = '';
+			return;
+		}
 		const id = folder?.id;
 		if (!id) return;
 		const state = getFolderState(id);
@@ -642,12 +647,16 @@
 				getFolderUsers(localStorage.token, id)
 			]);
 			if (version === optionsGeneration) {
-				state.tags = next;
-				state.users = nextUsers;
-				options = next;
-				folderUsers = nextUsers;
+				if (next !== null) {
+					state.tags = next;
+					options = next;
+				}
+				if (nextUsers !== null) {
+					state.users = nextUsers;
+					folderUsers = nextUsers;
+				}
 				optionsReady = true;
-				optionsError = '';
+				optionsError = next === null || nextUsers === null ? 'Could not load folder options.' : '';
 			}
 		} catch (failure) {
 			if (version === optionsGeneration) optionsError = String(failure);

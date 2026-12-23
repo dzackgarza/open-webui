@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ChatBubble from '$lib/components/icons/ChatBubble.svelte';
 	import { chatMarks, mutationReason, pendingChanges } from '$lib/cos';
 	import { toast } from 'svelte-sonner';
 	import dayjs, { getDayjsLocale } from '$lib/dayjs';
@@ -375,6 +376,7 @@
 </script>
 
 {#snippet chatItemContent()}
+	<ChatBubble className="mr-2 size-4 shrink-0" />
 	{#if pendingApproval || active || unread || mark || $pendingChanges.has(id)}
 		<div class="shrink-0 self-center pr-2">
 			<div class="size-3 flex items-center justify-center">

@@ -3,15 +3,18 @@ import { v4 as uuidv4 } from 'uuid';
 import { chatId as openChat, chatTitle, selectedFolder, temporaryChat } from '$lib/stores';
 import { setTheme } from '$lib/utils/theme';
 
-type Summary = {
+export type Summary = {
 	id: string;
 	title: string;
 	updatedAt: string;
+	createdAt: string;
+	position: number | null;
+	pinned: boolean;
 	projectId: string | null;
 	archived: boolean;
 	fragment?: string | null;
 };
-type Project = {
+export type Project = {
 	id: string;
 	name: string;
 	parent: string | null;
@@ -87,6 +90,16 @@ export type Send = {
 
 const nonce = document.querySelector<HTMLMetaElement>('meta[name=cos-chat-nonce]')!.content;
 const request = window.fetch.bind(window);
+
+export const exportMarkdown = async (id: string) => {
+	const response = await request(`/api/export?id=${encodeURIComponent(id)}`, {
+		headers: { 'x-cos-chat': nonce }
+	});
+	if (!response.ok) throw new Error((await response.json()).error);
+	const filename = response.headers.get('Content-Disposition')?.split("filename*=UTF-8''")[1];
+	if (!filename) throw new Error('The export has no file name.');
+	return { file: await response.blob(), name: decodeURIComponent(filename) };
+};
 
 export const local = async (path: string, body?: object) => {
 	const res = await request(path, {
