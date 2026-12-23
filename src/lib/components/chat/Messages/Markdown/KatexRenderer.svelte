@@ -23,13 +23,16 @@
 
 <script lang="ts">
 	import { getContext } from 'svelte';
+	import type { Tokens } from 'marked';
 	import { copyToClipboard } from '$lib/utils';
 	import { toast } from 'svelte-sonner';
+	import SourceToken from './SourceToken.svelte';
 
 	const i18n = getContext('i18n');
 
 	export let content: string;
 	export let displayMode: boolean = false;
+	export let citation: Tokens.Generic | undefined = undefined;
 
 	$: renderedHTML = adaptor.outerHTML(page.convert(content, { display: displayMode }));
 </script>
@@ -43,4 +46,4 @@
 	}}
 >
 	{@html renderedHTML}
-</svelte:element>
+</svelte:element>{#if citation}<SourceToken token={citation} />{/if}

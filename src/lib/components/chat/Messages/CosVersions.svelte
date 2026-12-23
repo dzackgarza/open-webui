@@ -1,14 +1,22 @@
 <script lang="ts">
-	import { getContext } from 'svelte';
+	import { getContext, setContext } from 'svelte';
+	import { writable } from 'svelte/store';
 	import { goto } from '$app/navigation';
 	import { branchRequest, later } from '$lib/cos';
 	import { temporaryChat } from '$lib/stores';
+	import { getCitations } from '$lib/utils/citations';
 	import Modal from '$lib/components/common/Modal.svelte';
 	import Markdown from './Markdown.svelte';
 	import ChevronLeftIcon from '$lib/components/icons/ChevronLeft.svelte';
 	import ChevronRightIcon from '$lib/components/icons/ChevronRight.svelte';
 
-	type Shown = { id: string; parentId: string | null; childrenIds: string[]; content: string };
+	type Shown = {
+		id: string;
+		parentId: string | null;
+		childrenIds: string[];
+		content: string;
+		sources: Parameters<typeof getCitations>[0];
+	};
 
 	const i18n = getContext('i18n');
 
@@ -23,6 +31,10 @@
 	$: shown = messages[siblings[index]];
 	$: reply = shown?.childrenIds.map((id) => messages[id]).at(-1) ?? null;
 	$: isCurrent = siblings[index] === current;
+
+	const citations = writable<ReturnType<typeof getCitations>>([]);
+	setContext('citations', citations);
+	$: citations.set(getCitations(reply?.sources));
 </script>
 
 <Modal bind:show size="lg" ariaLabel={$i18n.t('Versions')}>
@@ -104,6 +116,7 @@
 							{chatId}
 							messageId={reply.id}
 							content={reply.content}
+							sourceIds={$citations.map(({ title }) => title)}
 						/>
 					</div>
 				{/if}

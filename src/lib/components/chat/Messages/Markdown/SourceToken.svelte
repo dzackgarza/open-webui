@@ -3,7 +3,6 @@
 	import type { Readable } from 'svelte/store';
 	import type { Tokens } from 'marked';
 	import { LinkPreview } from 'bits-ui';
-	import { decodeString } from '$lib/utils';
 	import ArrowLeft from '$lib/components/icons/ArrowLeft.svelte';
 	import ArrowRight from '$lib/components/icons/ArrowRight.svelte';
 	import Source from './Source.svelte';
@@ -12,41 +11,16 @@
 	const citations = getContext<Readable<any[]>>('citations');
 
 	export let token: Tokens.Generic;
-	export let onClick: Function = () => {};
 
 	let openPreview = false;
 	let sourceIdx = 0;
 
 	$: if (!openPreview) sourceIdx = 0;
 
-	// The sources this marker cites, each under the identifier it is cited by ("2" or "2#page")
-	$: sources = [...new Set<string>(token.citationIdentifiers)]
-		.map((id) => ({
-			id,
-			citation: $citations.find((citation) => citation.number === parseInt(id.split('#')[0]))
-		}))
-		.filter(({ citation }) => citation && citation.title !== 'N/A');
-
-	$: label = sources.length > 0 ? formattedTitle(decodeString(sources[0].citation.title)) : '';
-
-	// Helper function to return only the domain from a URL
-	function getDomain(url: string): string {
-		const domain = url.replace('http://', '').replace('https://', '').split(/[/?#]/)[0];
-
-		if (domain.startsWith('www.')) {
-			return domain.slice(4);
-		}
-		return domain;
-	}
-
-	// Helper function to check if text is a URL and return the domain
-	function formattedTitle(title: string): string {
-		if (title.startsWith('http')) {
-			return getDomain(title);
-		}
-
-		return title;
-	}
+	$: sources = (token.ids as number[]).flatMap((id) =>
+		$citations.filter((citation) => citation.number === id)
+	);
+	$: label = sources.length > 0 ? sources[0].metadata[0].site : '';
 
 	const getDisplayTitle = (title: string) => {
 		if (!title) return 'N/A';
@@ -60,7 +34,6 @@
 		sourceIdx = (idx + sources.length) % sources.length;
 	};
 
-	// Left and right page the card wherever the focus is, as the chat input usually holds it.
 	const arrowKeys = (_node: HTMLElement) => {
 		const keydownHandler = (e: KeyboardEvent) => {
 			if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.isComposing) return;
@@ -75,9 +48,9 @@
 		return { destroy: () => window.removeEventListener('keydown', keydownHandler, true) };
 	};
 
-	const openSource = (id: string) => {
-		openPreview = false;
-		onClick(id);
+	const openSource = () => {
+		const { url } = sources[sourceIdx].metadata[0];
+		if (url) window.open(url, '_blank', 'noopener,noreferrer');
 	};
 </script>
 
@@ -92,11 +65,10 @@
 						: `${getDisplayTitle(label)} +${sources.length - 1} more sources`}
 					class="text-[0.625rem] w-fit translate-y-[2px] px-2 py-0.5 dark:bg-base-0/5 dark:text-base-0/80 dark:hover:text-base-0 bg-base-50 text-base-1000/80 hover:text-base-1000 transition rounded-xl"
 					on:click={(e) => {
-						// From the keyboard, the marker opens the source its card shows.
-						if (sources.length === 1 || (openPreview && e.detail === 0)) {
-							openSource(sources[sourceIdx].id);
+						if (openPreview && e.detail === 0) {
+							openSource();
 						} else {
-							openPreview = !openPreview;
+							openPreview = true;
 						}
 					}}
 				>
@@ -148,9 +120,9 @@
 				{/if}
 				<!-- Every source shares one cell, so the card keeps its size while paging. -->
 				<div class="grid">
-					{#each sources as { id, citation }, idx (id)}
+					{#each sources as citation, idx (citation.number)}
 						<div class="col-start-1 row-start-1 min-w-0 {idx === sourceIdx ? '' : 'invisible'}">
-							<Source {citation} onClick={() => openSource(id)} />
+							<Source {citation} />
 						</div>
 					{/each}
 				</div>

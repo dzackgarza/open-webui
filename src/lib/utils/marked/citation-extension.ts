@@ -1,70 +1,43 @@
+import { Tokenizer, type Tokens } from 'marked';
+
+export const CITATION_MARKERS = /\ue200cite((?:\ue202\d+)+)\ue201/g;
+
+export const citationToken = (positions: string[]) => ({
+	type: 'citation',
+	raw: `\ue200cite\ue202${positions.join('\ue202')}\ue201`,
+	ids: positions.map(Number)
+});
+
 export function citationExtension() {
 	return {
 		name: 'citation',
 		level: 'inline' as const,
 
 		start(src: string) {
-			// Trigger on any [number] or [number#suffix]
-			// We check for a digit immediately after [ to avoid matching arbitrary links
-			return src.search(/\[\d/);
+			return src.indexOf('\ue200');
 		},
 
 		tokenizer(src: string) {
-			// Avoid matching footnotes
-			if (/^\[\^/.test(src)) return;
-
-			// Match ONE OR MORE adjacent [1], [1,2], or [1#foo] blocks
-			// Example matched: "[1][2,3][4#bar]"
-			// We allow: digits, commas, spaces, and # followed by non-control chars (excluding ] and ,)
-			const rule = /^(\[(?:\d+(?:#[^,\]\s]+)?(?:,\s*\d+(?:#[^,\]\s]+)?)*)\])+/;
-			const match = rule.exec(src);
+			const match = /^\ue200cite((?:\ue202\d+)+)\ue201/.exec(src);
 			if (!match) return;
 
-			const raw = match[0];
-
-			// Extract ALL bracket groups inside the big match
-			const groupRegex = /\[([^\]]+)\]/g;
-			const ids: number[] = [];
-			const citationIdentifiers: string[] = [];
-			let m: RegExpExecArray | null;
-
-			while ((m = groupRegex.exec(raw))) {
-				// m[1] is the content inside brackets, e.g. "1, 2#foo"
-				const parts = m[1].split(',').map((p) => p.trim());
-
-				parts.forEach((part) => {
-					// Check if it starts with digit
-					const match = /^(\d+)(?:#(.+))?$/.exec(part);
-					if (match) {
-						const index = parseInt(match[1], 10);
-						if (!isNaN(index)) {
-							ids.push(index);
-							// Store the full identifier ("1#foo" or "1")
-							citationIdentifiers.push(part);
-						}
-					}
-				});
-			}
-
-			if (ids.length === 0) return;
-
-			return {
-				type: 'citation',
-				raw,
-				ids, // merged list of integers for legacy title lookup
-				citationIdentifiers // merged list of full identifiers for granular targeting
-			};
+			return citationToken(match[1].split('\ue202').slice(1));
 		},
 
-		renderer(token: any) {
-			// fallback text
+		renderer(token: Tokens.Generic) {
 			return token.raw;
 		}
 	};
 }
 
+function urlTokenizer(this: Tokenizer, src: string) {
+	const end = src.indexOf('\ue200');
+	return end === -1 ? false : Tokenizer.prototype.url.call(this, src.slice(0, end));
+}
+
 export default function () {
 	return {
+		tokenizer: { url: urlTokenizer },
 		extensions: [citationExtension()]
 	};
 }

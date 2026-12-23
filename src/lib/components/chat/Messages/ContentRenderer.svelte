@@ -14,8 +14,9 @@
 	import StructuredOutputRenderer from './StructuredOutputRenderer.svelte';
 	import { getOutputText } from './structuredOutput';
 	import FloatingButtons from '../ContentRenderer/FloatingButtons.svelte';
-	import { createMessagesList, replaceOutsideCode } from '$lib/utils';
+	import { createMessagesList } from '$lib/utils';
 	import { getCitations } from '$lib/utils/citations';
+	import { CITATION_MARKERS } from '$lib/utils/marked/citation-extension';
 
 	/**
 	 * Extracts all top-level <details>...</details> blocks from content,
@@ -132,9 +133,7 @@
 	/** @param {string} messageContent */
 	const formatMessageContent = (messageContent) =>
 		model?.info?.meta?.capabilities?.citations == false
-			? replaceOutsideCode(messageContent, (segment) =>
-					segment.replace(/\s*(\[(?:\d+(?:#[^,\]\s]+)?(?:,\s*\d+(?:#[^,\]\s]+)?)*)\])+/g, '')
-				)
+			? messageContent.replace(CITATION_MARKERS, '')
 			: messageContent;
 
 	const initialContent = content;

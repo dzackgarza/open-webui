@@ -12,6 +12,7 @@
 	export let token: any;
 	export let tokenIdx: number = 0;
 
+	export let linked: (text: string) => string;
 	export let done: boolean = true;
 	export let editCodeBlock: boolean = true;
 	export let allowEmbeds: boolean = false;
@@ -30,7 +31,7 @@
 
 	const copyText = async () => {
 		copied = true;
-		await copyToClipboard(token.text, null, $settings?.copyFormatted ?? false);
+		await copyToClipboard(linked(token.text), null, $settings?.copyFormatted ?? false);
 		setTimeout(() => {
 			copied = false;
 		}, 1000);

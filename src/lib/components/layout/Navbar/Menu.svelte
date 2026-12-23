@@ -8,6 +8,7 @@
 	import { copyToClipboard, createMessagesList } from '$lib/utils';
 	import { saveChatPdf, saveTextPdf } from '$lib/utils/pdf';
 	import { getOutputText } from '$lib/components/chat/Messages/structuredOutput';
+	import { getCitations, getLinkedText } from '$lib/utils/citations';
 
 	import {
 		mobile,
@@ -63,7 +64,10 @@
 		const history = chat.chat.history;
 		const messages = createMessagesList(history, history.currentId);
 		const chatText = messages.reduce((a, message, i, arr) => {
-			const content = getOutputText(message.output) || message.content || '';
+			const content = getLinkedText(
+				getOutputText(message.output) || message.content || '',
+				getCitations(message.sources)
+			);
 			return `${a}### ${message.role.toUpperCase()}\n${content}\n\n`;
 		}, '');
 

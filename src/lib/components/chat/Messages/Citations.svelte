@@ -131,7 +131,7 @@
 	}
 
 	$: {
-		citations = getCitations(sources);
+		citations = getCitations(sources).filter(({ metadata }) => metadata[0].stored);
 		console.log('citations', citations);
 
 		showRelevance = calculateShowRelevance(citations);

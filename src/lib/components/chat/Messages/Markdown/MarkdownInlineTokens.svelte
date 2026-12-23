@@ -156,7 +156,11 @@
 		<u><svelte:self id={`${id}-underline`} tokens={token.tokens} {sourceIds} {onSourceClick} /></u>
 	{:else if token.type === 'inlineKatex'}
 		{#if token.text}
-			<KatexRenderer content={token.text} displayMode={token?.displayMode ?? false} />
+			<KatexRenderer
+				content={token.text}
+				displayMode={token?.displayMode ?? false}
+				citation={token.citation}
+			/>
 		{/if}
 	{:else if token.type === 'iframe'}
 		<iframe
@@ -183,7 +187,7 @@
 		) || ''}
 	{:else if token.type === 'citation'}
 		{#if (sourceIds ?? []).length > 0}
-			<SourceToken {token} onClick={onSourceClick} />
+			<SourceToken {token} />
 		{:else}
 			<TextToken {token} {done} />
 		{/if}

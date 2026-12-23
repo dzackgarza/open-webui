@@ -1,9 +1,10 @@
 <script lang="ts">
 	import { decode } from 'html-entities';
 	import { onMount, getContext } from 'svelte';
-	import type { Readable } from 'svelte/store';
+	import { get, type Readable } from 'svelte/store';
 	import type { Action } from 'svelte/action';
 	const i18n = getContext('i18n');
+	const citations = getContext<Readable<ReturnType<typeof getCitations>> | undefined>('citations');
 	const exporting = getContext('exporting');
 	const markdown = getContext<
 		| {
@@ -28,6 +29,7 @@
 	import { type Token, type Tokens } from 'marked';
 	import { v4 as uuidv4 } from 'uuid';
 	import { copyToClipboard, unescapeHtml } from '$lib/utils';
+	import { getCitations, getLinkedText } from '$lib/utils/citations';
 	import { resolveChatMessageToolCall } from '$lib/apis/chats';
 
 	import { WEBUI_BASE_URL } from '$lib/constants';
@@ -168,15 +170,21 @@
 		displayTokens.length === 1 &&
 		(displayTokens[0]?.type === 'paragraph' || displayTokens[0]?.type === 'text');
 
+	const linked = (text: string) => (citations ? getLinkedText(text, get(citations)) : text);
+
 	const exportTableToCSVHandler = (token, tokenIdx = 0) => {
 		const header = token.header.map(
-			(headerCell) => `"${decode(headerCell.text).replace(/"/g, '""')}"`
+			(headerCell) => `"${decode(linked(headerCell.text)).replace(/"/g, '""')}"`
 		);
 
 		const rows = token.rows.map((row) =>
 			row.map((cell) => {
-				const cellContent = cell.tokens.map((token) => token.text).join('');
-				return `"${decode(cellContent).replace(/"/g, '""')}"`;
+				const cellContent = cell.tokens
+					.map((token) =>
+						token.type === 'citation' ? token.raw : `${token.text}${token.citation?.raw ?? ''}`
+					)
+					.join('');
+				return `"${decode(linked(cellContent)).replace(/"/g, '""')}"`;
 			})
 		);
 
@@ -218,7 +226,7 @@
 					: ($settings?.collapseCodeBlocks ?? false)}
 				{token}
 				lang={token?.lang ?? ''}
-				code={token?.text ?? ''}
+				code={linked(token?.text ?? '')}
 				{attributes}
 				save={save && !markdown?.document}
 				preview={preview && !markdown?.document}
@@ -236,7 +244,7 @@
 				{onPreview}
 			/>
 		{:else}
-			{token.text}
+			{linked(token.text)}
 		{/if}
 	{:else if token.type === 'table'}
 		<div class="relative w-full group mb-2">
@@ -304,7 +312,7 @@
 						class="p-1 rounded-lg bg-transparent transition"
 						on:click={(e) => {
 							e.stopPropagation();
-							copyToClipboard(token.raw.trim(), null, $settings?.copyFormatted ?? false);
+							copyToClipboard(linked(token.raw.trim()), null, $settings?.copyFormatted ?? false);
 						}}
 					>
 						<Clipboard className=" size-3.5" strokeWidth="1.5" />
@@ -666,11 +674,19 @@
 		{/if}
 	{:else if token.type === 'inlineKatex'}
 		{#if token.text}
-			<KatexRenderer content={token.text} displayMode={token?.displayMode ?? false} />
+			<KatexRenderer
+				content={token.text}
+				displayMode={token?.displayMode ?? false}
+				citation={token.citation}
+			/>
 		{/if}
 	{:else if token.type === 'blockKatex'}
 		{#if token.text}
-			<KatexRenderer content={token.text} displayMode={token?.displayMode ?? false} />
+			<KatexRenderer
+				content={token.text}
+				displayMode={token?.displayMode ?? false}
+				citation={token.citation}
+			/>
 		{/if}
 	{:else if token.type === 'diagram'}
 		<DiagramImage svg={token.svg} align={token.align} />
@@ -679,6 +695,7 @@
 			id={`${id}-${tokenIdx}`}
 			{token}
 			{tokenIdx}
+			{linked}
 			{done}
 			{allowEmbeds}
 			{editCodeBlock}

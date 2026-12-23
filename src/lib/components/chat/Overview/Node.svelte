@@ -7,6 +7,7 @@
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Heart from '$lib/components/icons/Heart.svelte';
 	import { getOutputText } from '../Messages/structuredOutput';
+	import { getCitations, getLinkedText } from '$lib/utils/citations';
 	import { resolveLocalizedModelName } from '$lib/utils/localizedContent';
 
 	const i18n = getContext('i18n');
@@ -15,7 +16,10 @@
 	export let data: $$Props['data'];
 
 	const getMessageContent = (nodeData: any) =>
-		getOutputText(nodeData?.message?.output) || nodeData?.message?.content || '';
+		getLinkedText(
+			getOutputText(nodeData?.message?.output) || nodeData?.message?.content || '',
+			getCitations(nodeData?.message?.sources)
+		);
 
 	$: messageContent = getMessageContent(data);
 	$: isCompacted =

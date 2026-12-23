@@ -38,7 +38,7 @@
 	import { WEBUI_API_BASE_URL, WEBUI_BASE_URL } from '$lib/constants';
 	import { resolveLocalizedModelName } from '$lib/utils/localizedContent';
 	import { isTemporaryChatId } from '$lib/utils/chatId';
-	import { getCarriedSources } from '$lib/utils/citations';
+	import { getCitations, getLinkedText } from '$lib/utils/citations';
 	import equal from 'fast-deep-equal';
 
 	import Name from './Name.svelte';
@@ -171,12 +171,7 @@
 		}
 	}
 
-	const getCitationSources = (message: any) => {
-		const sources = message?.sources ?? message?.citations;
-		const carriedSources = getCarriedSources(history.messages, message);
-		return carriedSources.length > 0 ? [...(sources ?? []), ...carriedSources] : sources;
-	};
-	$: citationSources = getCitationSources(message);
+	$: citationSources = message.sources;
 
 	export let siblings;
 
@@ -238,6 +233,7 @@
 		!(statusEntries.at(-1)?.hidden ?? false);
 	$: visibleResponseContent =
 		getOutputText(message.output) || removeAllDetails(message.content ?? '');
+	$: linkedResponseContent = getLinkedText(visibleResponseContent, getCitations(citationSources));
 	$: hasResponseContent = Boolean((message.content ?? '').trim() || message.output?.length);
 
 	let edit = false;
@@ -290,7 +286,7 @@
 			: $config?.audio?.tts?.voice);
 
 	const speak = async () => {
-		const content = visibleResponseContent;
+		const content = linkedResponseContent;
 		if (!content.trim().length) {
 			toast.info($i18n.t('No content to speak'));
 			return;
@@ -1139,7 +1135,7 @@
 											? 'visible'
 											: 'hover-reveal'} inline-flex size-7 shrink-0 items-center justify-center p-1.5 hover:bg-base-1000/5 dark:hover:bg-base-0/5 rounded-lg dark:hover:text-base-400 hover:text-base-600 transition"
 										on:click={() => {
-											onInsertToNote?.(visibleResponseContent);
+											onInsertToNote?.(linkedResponseContent);
 										}}
 									>
 										<svg
@@ -1169,7 +1165,7 @@
 											? 'visible'
 											: 'hover-reveal'} inline-flex size-7 shrink-0 items-center justify-center p-1.5 hover:bg-base-1000/5 dark:hover:bg-base-0/5 rounded-lg dark:hover:text-base-400 hover:text-base-600 transition copy-response-button"
 										on:click={() => {
-											copyToClipboard(visibleResponseContent);
+											copyToClipboard(linkedResponseContent);
 										}}
 									>
 										<CopyIcon />

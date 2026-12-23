@@ -1,4 +1,5 @@
-import { Tokenizer, type TokenizerThis } from 'marked';
+import { Tokenizer, type Token, type TokenizerThis } from 'marked';
+import { CITATION_MARKERS, citationToken } from './citation-extension';
 
 const DELIMITER_LIST = [
 	{ left: '$$', right: '$$', display: true },
@@ -11,7 +12,7 @@ const DELIMITER_LIST = [
 ];
 
 const ALLOWED_SURROUNDING_CHARS =
-	'\\s。，、､;；„“‘’“”（）「」『』［］《》【】‹›«»…⋯‐‑–—:：？！～⇒?!-\\/:-@\\[-`{-~\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Hangul}';
+	'\\s。，、､;；„“‘’“”（）「」『』［］《》【】‹›«»…⋯‐‑–—:：？！～⇒\ue200\ue201?!-\\/:-@\\[-`{-~\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Hangul}';
 
 const ALLOWED_SURROUNDING_CHARS_REGEX = new RegExp(`[${ALLOWED_SURROUNDING_CHARS}]`, 'u');
 
@@ -134,7 +135,12 @@ const maskFormulas = (src: string, maskedSrc: string) => {
 
 function emStrongTokenizer(this: Tokenizer, src: string, maskedSrc: string, prevChar: string) {
 	if (!/^[*_]/.test(src)) return;
-	return Tokenizer.prototype.emStrong.call(this, src, maskFormulas(src, maskedSrc), prevChar);
+	return Tokenizer.prototype.emStrong.call(
+		this,
+		src,
+		maskFormulas(src, maskedSrc).replace(CITATION_MARKERS, (marker) => '.'.repeat(marker.length)),
+		prevChar.replace('\ue201', '.')
+	);
 }
 
 const maskedPipe = '\uF8FE';
@@ -269,7 +275,19 @@ function katexStart(src, displayMode: boolean) {
 	}
 }
 
-function katexTokenizer(src, tokens, displayMode: boolean) {
+function katexTokenizer(src: string, tokens: Token[], displayMode: boolean) {
+	const formula = formulaToken(src, displayMode);
+	if (!formula?.text) return formula;
+	const positions = [...formula.text.matchAll(CITATION_MARKERS)].flatMap((match) =>
+		match[1].split('\ue202').slice(1)
+	);
+	if (positions.length === 0) return formula;
+	const text = formula.text.replace(CITATION_MARKERS, '');
+	if (!text.trim()) return;
+	return { ...formula, text, citation: citationToken([...new Set(positions)]) };
+}
+
+function formulaToken(src: string, displayMode: boolean) {
 	if (src.startsWith('$$')) {
 		const displayToken = tokenizeDisplayMath(
 			src,

@@ -56,7 +56,14 @@ type Message = {
 	model: string | null;
 	attachments: { name: string; mimeType: string | null }[];
 	steps: Step[];
-	sources: { title: string; url: string; snippet: string | null }[];
+	sources: {
+		stored: boolean;
+		title: string;
+		url: string | null;
+		snippet: string | null;
+		site: string;
+		date: string | null;
+	}[];
 	afterGap: boolean;
 	finish: string | null;
 };
@@ -744,10 +751,21 @@ const chat = ({ id, title, currentId, messages, temporary }: Body) => ({
 						cosAfterGap: message.afterGap,
 						cosStopped: message.finish === 'interrupted',
 						cosUnknown: message.steps.filter((step) => step.kind === 'unknown'),
-						sources: message.sources.map((source) => ({
-							source: { name: source.title },
-							document: [source.snippet ?? source.url],
-							metadata: [{ source: source.url, name: source.title, external: true }]
+						sources: message.sources.map(({ title, url, snippet, site, date, stored }, index) => ({
+							source: { name: title },
+							document: [snippet ?? ''],
+							metadata: [
+								{
+									source: url ?? `${message.id}-${index + 1}`,
+									name: title,
+									external: true,
+									url,
+									site,
+									date,
+									stored
+								}
+							],
+							citation_ids: [index + 1]
 						})),
 						...(message.steps.some((step) => step.kind !== 'unknown')
 							? { output: output(message) }

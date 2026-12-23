@@ -122,6 +122,7 @@
 	import { createTemporaryChatId, isSavedChatId, isTemporaryChatId } from '$lib/utils/chatId';
 	import { canUseTemporaryChats } from '$lib/utils/settings-access';
 	import { resolveLocalizedModelPromptSuggestions } from '$lib/utils/localizedContent';
+	import { getCitations, getLinkedText } from '$lib/utils/citations';
 	import { resumeTemporaryChat } from '$lib/apis';
 	import {
 		applyResponseStreamEvent,
@@ -2823,7 +2824,10 @@
 
 	const bridgeCancellations = new Map<string, () => void>();
 	const visibleMessageText = (message: any) =>
-		getOutputText(message?.output) || removeAllDetails(message?.content ?? '');
+		getLinkedText(
+			getOutputText(message?.output) || removeAllDetails(message?.content ?? ''),
+			getCitations(message?.sources)
+		);
 
 	const generateVoiceChatMetadata = async (
 		_chatId: string,
@@ -3085,10 +3089,7 @@
 		}
 
 		const ttsSplitOn = $config?.audio?.tts?.split_on ?? 'punctuation';
-		const messageContentParts = getMessageContentParts(
-			getOutputText(message?.output) || removeAllDetails(message?.content ?? ''),
-			ttsSplitOn
-		);
+		const messageContentParts = getMessageContentParts(visibleMessageText(message), ttsSplitOn);
 
 		const sentContentPartCount = message.ttsSentContentPartCount ?? 0;
 		const nextContentParts = (final ? messageContentParts : messageContentParts.slice(0, -1)).slice(
@@ -3123,8 +3124,7 @@
 		let contents: { type: string; content: string }[] = [];
 		messages.forEach((message) => {
 			if (message?.role !== 'user') {
-				const messageContent =
-					getOutputText(message?.output) || removeAllDetails(message?.content ?? '');
+				const messageContent = visibleMessageText(message);
 				if (!messageContent.trim()) {
 					return;
 				}
@@ -4324,8 +4324,7 @@
 				await processNextInQueue(chatId);
 				return;
 			}
-			const visibleContent =
-				getOutputText(message?.output) || removeAllDetails(message?.content ?? '');
+			const visibleContent = visibleMessageText(message);
 
 			if ($settings.responseAutoCopy) {
 				copyToClipboard(visibleContent);
