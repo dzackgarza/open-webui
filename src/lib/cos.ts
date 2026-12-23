@@ -963,7 +963,7 @@ const routes: [string, RegExp, Answer][] = [
 	],
 	[
 		'POST',
-		/^\/api\/v1\/(auths\/update\/timezone|chats\/[^/]+\/view|folders\/[^/]+\/update\/expanded)$/,
+		/^\/api\/v1\/(auths\/update\/timezone|(chats|folders)\/[^/]+\/view|folders\/[^/]+\/update\/expanded)$/,
 		() => ({})
 	],
 	[
@@ -971,7 +971,7 @@ const routes: [string, RegExp, Answer][] = [
 		/^\/api\/v1\/chats\/([0-9a-f-]{36})\/pinned$/,
 		async (_query, id) => (await local(`/api/status?id=${id}`)).pinned
 	],
-	['GET', /^\/api\/v1\/chats\/[^/]+\/view$/, () => ({ state: null })],
+	['GET', /^\/api\/v1\/(chats|folders)\/[^/]+\/view$/, () => ({ state: null })],
 	[
 		'POST',
 		/^\/api\/v1\/chats\/([0-9a-f-]{36})$/,
@@ -1001,6 +1001,7 @@ const routes: [string, RegExp, Answer][] = [
 		async (_query, id, body) => {
 			const project = JSON.parse(body).folder_id ?? null;
 			await organize({ kind: 'chat.place', chats: [id], project, position: null });
+			toChat(id, null, { type: 'chat:folder', data: project });
 			return { id, folder_id: project };
 		}
 	],

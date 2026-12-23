@@ -2214,6 +2214,9 @@
 					}
 					await refreshChatList(localStorage.token);
 					return;
+				} else if (type === 'chat:folder') {
+					if (chat?.id === event.chat_id) chat = { ...chat, folder_id: data };
+					return;
 				} else if (type === 'chat:tags') {
 					chat = await getChatById(localStorage.token, $chatId);
 					allTags.set(await getAllTags(localStorage.token));
