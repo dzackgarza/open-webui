@@ -34,6 +34,7 @@
 	import MentionToken from './MarkdownInlineTokens/MentionToken.svelte';
 	import NoteLinkToken from './MarkdownInlineTokens/NoteLinkToken.svelte';
 	import SourceToken from './SourceToken.svelte';
+	import ComponentToken from './ComponentToken.svelte';
 
 	export let id: string;
 	export let done = true;
@@ -185,6 +186,8 @@
 		{@html DOMPurify.sanitize(
 			`<sup class="footnote-ref footnote-ref-text">${token.escapedText}</sup>`
 		) || ''}
+	{:else if token.type === 'component'}
+		<ComponentToken id={`${id}-${tokenIdx}`} {token} {done} {sourceIds} {onSourceClick} />
 	{:else if token.type === 'citation'}
 		{#if (sourceIds ?? []).length > 0}
 			<SourceToken {token} />

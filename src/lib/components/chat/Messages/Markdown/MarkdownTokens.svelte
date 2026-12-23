@@ -39,6 +39,7 @@
 	import CodeBlock from '$lib/components/chat/Messages/CodeBlock.svelte';
 	import MarkdownInlineTokens from '$lib/components/chat/Messages/Markdown/MarkdownInlineTokens.svelte';
 	import KatexRenderer from './KatexRenderer.svelte';
+	import ComponentToken from './ComponentToken.svelte';
 	import DiagramImage from './DiagramImage.svelte';
 	import AlertRenderer, { alertComponent } from './AlertRenderer.svelte';
 	import Collapsible from '$lib/components/common/Collapsible.svelte';
@@ -690,6 +691,8 @@
 		{/if}
 	{:else if token.type === 'diagram'}
 		<DiagramImage svg={token.svg} align={token.align} />
+	{:else if token.type === 'component'}
+		<ComponentToken id={`${id}-${tokenIdx}`} {token} {done} {sourceIds} {onSourceClick} />
 	{:else if token.type === 'colonFence'}
 		<ColonFenceBlock
 			id={`${id}-${tokenIdx}`}

@@ -2154,6 +2154,10 @@
 					message.content += data.content;
 				} else if (type === 'chat:message' || type === 'replace') {
 					message.content = data.content;
+				} else if (type === 'chat:component') {
+					message.content = data.content;
+					message.sources = data.sources;
+					if (message.output) message.output = setOutputText(message.output, data.content);
 				} else if (type === 'chat:message:voice') {
 					message.meta = { ...message.meta, voice: data.voice };
 				} else if (type === 'chat:message:files' || type === 'files') {

@@ -3,6 +3,7 @@
 
 	import markedExtension from '$lib/utils/marked/extension';
 	import markedKatexExtension from '$lib/utils/marked/katex-extension';
+	import markedComponentExtension from '$lib/utils/marked/component-extension';
 	import markedDiagramExtension from '$lib/utils/marked/diagram-extension';
 	import { disableSingleTilde } from '$lib/utils/marked/strikethrough-extension';
 	import { mentionExtension } from '$lib/utils/marked/mention-extension';
@@ -15,6 +16,7 @@
 	};
 
 	marked.use(markedKatexExtension(options));
+	marked.use(markedComponentExtension());
 	marked.use(markedDiagramExtension());
 	marked.use(markedExtension(options));
 	marked.use(citationExtension(options));
@@ -58,6 +60,9 @@
 	setContext('markdown', {
 		get allowRemoteContent() {
 			return allowRemoteContent;
+		},
+		get messageId() {
+			return messageId;
 		}
 	});
 

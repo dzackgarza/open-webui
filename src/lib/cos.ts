@@ -680,6 +680,34 @@ const row = ({ id, title, updatedAt, fragment }: Summary) => {
 };
 const list = async (path: string, page: string | null) =>
 	(await local(`${path}&offset=${(Number(page ?? 1) - 1) * 100}`)).items.map(row);
+const sourceRows = (id: string, sources: Message['sources']) =>
+	sources.map(({ title, url, snippet, site, date, stored }, index) => ({
+		source: { name: title },
+		document: [snippet ?? ''],
+		metadata: [
+			{
+				source: url ?? `${id}-${index + 1}`,
+				name: title,
+				external: true,
+				url,
+				site,
+				date,
+				stored
+			}
+		],
+		citation_ids: [index + 1]
+	}));
+export const runComponent = async (message: string, handler: string) => {
+	const chat = get(openChat);
+	const { text, sources }: Pick<Message, 'text' | 'sources'> = await local('/api/component', {
+		message,
+		handler
+	});
+	toChat(chat, message, {
+		type: 'chat:component',
+		data: { content: text, sources: sourceRows(message, sources) }
+	});
+};
 const output = ({ id, text, steps: all }: Message) => {
 	const steps: Step[] = all.filter((step) => step.kind !== 'unknown');
 	const results = new Map(
@@ -751,22 +779,7 @@ const chat = ({ id, title, currentId, messages, temporary }: Body) => ({
 						cosAfterGap: message.afterGap,
 						cosStopped: message.finish === 'interrupted',
 						cosUnknown: message.steps.filter((step) => step.kind === 'unknown'),
-						sources: message.sources.map(({ title, url, snippet, site, date, stored }, index) => ({
-							source: { name: title },
-							document: [snippet ?? ''],
-							metadata: [
-								{
-									source: url ?? `${message.id}-${index + 1}`,
-									name: title,
-									external: true,
-									url,
-									site,
-									date,
-									stored
-								}
-							],
-							citation_ids: [index + 1]
-						})),
+						sources: sourceRows(message.id, message.sources),
 						...(message.steps.some((step) => step.kind !== 'unknown')
 							? { output: output(message) }
 							: {}),

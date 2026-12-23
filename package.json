@@ -70,6 +70,7 @@
 		"@floating-ui/dom": "^1.7.2",
 		"@huggingface/transformers": "^3.0.0",
 		"@joplin/turndown-plugin-gfm": "^1.0.62",
+		"@lucide/svelte": "1.87.0",
 		"@mediapipe/tasks-vision": "^0.10.17",
 		"@modelcontextprotocol/ext-apps": "2.0.4",
 		"@novnc/novnc": "^1.7.0",
