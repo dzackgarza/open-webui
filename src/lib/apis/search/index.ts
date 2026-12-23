@@ -1,5 +1,5 @@
 import { WEBUI_API_BASE_URL } from '$lib/constants';
-import type { ChatStats } from '$lib/cos';
+import type { ChatStats, ProjectStats } from '$lib/cos';
 
 export type SearchKind = 'chat' | 'message' | 'note' | 'project';
 export type SearchResult = {
@@ -15,6 +15,7 @@ export type SearchResult = {
 	pinned: boolean;
 	archived: boolean;
 	stats?: ChatStats;
+	projectStats?: ProjectStats;
 };
 export type SearchScope = { id: string; name: string; kind: 'folder' | 'channel' };
 export type SearchResponse = {

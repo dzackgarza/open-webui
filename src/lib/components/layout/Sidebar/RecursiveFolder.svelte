@@ -70,6 +70,7 @@
 	import MoreHorizontal from './icons/MoreHorizontal.svelte';
 
 	import ChatItem from './ChatItem.svelte';
+	import CosProjectStats from './CosProjectStats.svelte';
 	import FolderMenu from './Folders/FolderMenu.svelte';
 	import DeleteConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 	import FolderModal from './Folders/FolderModal.svelte';
@@ -98,6 +99,7 @@
 	let showFolderModal = false;
 	let showShareModal = false;
 	let edit = false;
+	let menuOpen = false;
 
 	let showCreateSubFolderModal = false;
 	let createSubFolderParentId = null;
@@ -719,129 +721,141 @@
 	>
 		<!-- svelte-ignore a11y-no-static-element-interactions -->
 		<div class="w-full group">
-			<!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
-			<div
-				bind:this={rowElement}
-				id="folder-{folderId}-button"
-				class="relative w-full py-1 px-1.5 rounded-xl flex items-center gap-1.5 transition {current
-					? ($settings?.highContrastMode ?? false)
-						? 'bg-base-1000/[0.035] dark:bg-base-0/[0.06]'
-						: 'bg-base-1000/[0.035] dark:bg-base-0/[0.045]'
-					: 'hover:bg-base-100 dark:hover:bg-base-900'}"
-				on:click|stopPropagation
+			<CosProjectStats
+				name={folders[folderId]?.name}
+				stats={folders[folderId]?.stats}
+				disabled={edit || menuOpen || dragged}
 			>
-				<button
-					class="text-base-600 dark:text-base-400 transition-all p-1 hover:bg-base-100 dark:hover:bg-base-900 rounded-lg"
-					aria-label={open
-						? $i18n.t('Collapse {{name}}', { name: folders[folderId]?.name })
-						: $i18n.t('Expand {{name}}', { name: folders[folderId]?.name })}
-					id="folder-{folderId}-expand-button"
-					aria-expanded={open}
-					on:click={(e) => {
-						e.stopPropagation();
-						e.stopImmediatePropagation();
-						open = !open;
-					}}
-				>
-					{#if folders[folderId]?.meta?.icon}
-						<div class="flex group-hover:hidden transition-all">
-							<Emoji className="size-3.5" shortCode={folders[folderId].meta.icon} />
-						</div>
-
-						<div class="hidden group-hover:flex transition-all p-[0.0625rem]">
-							{#if open}
-								<ChevronDown className=" size-3" strokeWidth="1.5" />
-							{:else}
-								<ChevronRight className=" size-3" strokeWidth="1.5" />
-							{/if}
-						</div>
-					{:else}
-						<div class="flex group-hover:hidden transition-all">
-							<FolderIcon className="size-3.5" strokeWidth="2" />
-						</div>
-
-						<div class="hidden group-hover:flex transition-all p-[0.0625rem]">
-							{#if open}
-								<ChevronDown className=" size-3" strokeWidth="1.5" />
-							{:else}
-								<ChevronRight className=" size-3" strokeWidth="1.5" />
-							{/if}
-						</div>
-					{/if}
-				</button>
-
-				<div class="flex min-w-0 flex-1 self-stretch items-center gap-1.5 text-start">
-					{#if edit}
-						<input
-							aria-label={$i18n.t('Rename')}
-							id="folder-{folderId}-input"
-							type="text"
-							bind:value={name}
-							on:blur={(e) => {
-								const input = e.currentTarget;
-								const composer = e.relatedTarget?.closest('[data-composer-id]');
-								if (composer && !composer.matches(':active')) {
-									setTimeout(() => input.focus());
-									return;
-								}
-
-								updateHandler({ name });
-								edit = false;
-							}}
-							on:click={(e) => {
-								e.stopPropagation();
-							}}
-							on:mousedown={(e) => {
-								e.stopPropagation();
-							}}
-							on:keydown={(e) => {
-								if (e.key === 'Enter') {
-									e.currentTarget.blur();
-								}
-							}}
-							class="w-full h-full pr-6 bg-transparent outline-hidden"
-						/>
-					{:else}
+				{#snippet child({ props, focus })}
+					<!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
+					<div
+						{...props}
+						bind:this={rowElement}
+						id="folder-{folderId}-button"
+						class="relative w-full py-1 px-1.5 rounded-xl flex items-center gap-1.5 transition {current
+							? ($settings?.highContrastMode ?? false)
+								? 'bg-base-1000/[0.035] dark:bg-base-0/[0.06]'
+								: 'bg-base-1000/[0.035] dark:bg-base-0/[0.045]'
+							: 'hover:bg-base-100 dark:hover:bg-base-900'}"
+						on:click|stopPropagation
+					>
 						<button
-							type="button"
-							class="flex min-w-0 flex-1 self-stretch -my-1 -ms-1.5 ps-1.5 items-center gap-1.5 pr-6 text-start"
+							{...focus}
+							class="text-base-600 dark:text-base-400 transition-all p-1 hover:bg-base-100 dark:hover:bg-base-900 rounded-lg"
+							aria-label={open
+								? $i18n.t('Collapse {{name}}', { name: folders[folderId]?.name })
+								: $i18n.t('Expand {{name}}', { name: folders[folderId]?.name })}
+							id="folder-{folderId}-expand-button"
 							aria-expanded={open}
 							on:click={(e) => {
 								e.stopPropagation();
+								e.stopImmediatePropagation();
 								open = !open;
 							}}
 						>
-							<div class="min-w-0 truncate">
-								{folders[folderId].name}
-							</div>
-						</button>
-					{/if}
-				</div>
+							{#if folders[folderId]?.meta?.icon}
+								<div class="flex group-hover:hidden transition-all">
+									<Emoji className="size-3.5" shortCode={folders[folderId].meta.icon} />
+								</div>
 
-				{#if isWritable}
-					<div
-						class="absolute z-10 right-2 hover-reveal pointer-coarse:opacity-100! pointer-coarse:pointer-events-auto! self-center flex items-center dark:text-base-300"
-						role="presentation"
-					>
-						<FolderMenu
-							{folderId}
-							pinned={folders[folderId].pinned === true}
-							onEdit={renameHandler}
-							onDelete={() => (showDeleteConfirm = true)}
-							onCreateSubFolder={() => {
-								createSubFolderParentId = folderId;
-								showCreateSubFolderModal = true;
-							}}
-						>
+								<div class="hidden group-hover:flex transition-all p-[0.0625rem]">
+									{#if open}
+										<ChevronDown className=" size-3" strokeWidth="1.5" />
+									{:else}
+										<ChevronRight className=" size-3" strokeWidth="1.5" />
+									{/if}
+								</div>
+							{:else}
+								<div class="flex group-hover:hidden transition-all">
+									<FolderIcon className="size-3.5" strokeWidth="2" />
+								</div>
+
+								<div class="hidden group-hover:flex transition-all p-[0.0625rem]">
+									{#if open}
+										<ChevronDown className=" size-3" strokeWidth="1.5" />
+									{:else}
+										<ChevronRight className=" size-3" strokeWidth="1.5" />
+									{/if}
+								</div>
+							{/if}
+						</button>
+
+						<div class="flex min-w-0 flex-1 self-stretch items-center gap-1.5 text-start">
+							{#if edit}
+								<input
+									aria-label={$i18n.t('Rename')}
+									id="folder-{folderId}-input"
+									type="text"
+									bind:value={name}
+									on:blur={(e) => {
+										const input = e.currentTarget;
+										const composer = e.relatedTarget?.closest('[data-composer-id]');
+										if (composer && !composer.matches(':active')) {
+											setTimeout(() => input.focus());
+											return;
+										}
+
+										updateHandler({ name });
+										edit = false;
+									}}
+									on:click={(e) => {
+										e.stopPropagation();
+									}}
+									on:mousedown={(e) => {
+										e.stopPropagation();
+									}}
+									on:keydown={(e) => {
+										if (e.key === 'Enter') {
+											e.currentTarget.blur();
+										}
+									}}
+									class="w-full h-full pr-6 bg-transparent outline-hidden"
+								/>
+							{:else}
+								<button
+									{...focus}
+									type="button"
+									class="flex min-w-0 flex-1 self-stretch -my-1 -ms-1.5 ps-1.5 items-center gap-1.5 pr-6 text-start"
+									aria-expanded={open}
+									on:click={(e) => {
+										e.stopPropagation();
+										open = !open;
+									}}
+								>
+									<div class="min-w-0 truncate">
+										{folders[folderId].name}
+									</div>
+								</button>
+							{/if}
+						</div>
+
+						{#if isWritable}
 							<div
-								class="flex size-5 items-center justify-center self-center dark:hover:text-base-0 transition m-0 touch-auto"
+								class="absolute z-10 right-2 hover-reveal pointer-coarse:opacity-100! pointer-coarse:pointer-events-auto! self-center flex items-center dark:text-base-300"
+								role="presentation"
 							>
-								<MoreHorizontal className="size-3.5" strokeWidth="2" />
+								<FolderMenu
+									bind:show={menuOpen}
+									{folderId}
+									pinned={folders[folderId].pinned === true}
+									onEdit={renameHandler}
+									onDelete={() => (showDeleteConfirm = true)}
+									onCreateSubFolder={() => {
+										createSubFolderParentId = folderId;
+										showCreateSubFolderModal = true;
+									}}
+								>
+									<div
+										class="flex size-5 items-center justify-center self-center dark:hover:text-base-0 transition m-0 touch-auto"
+									>
+										<MoreHorizontal className="size-3.5" strokeWidth="2" />
+									</div>
+								</FolderMenu>
 							</div>
-						</FolderMenu>
+						{/if}
 					</div>
-				{/if}
-			</div>
+				{/snippet}
+			</CosProjectStats>
 		</div>
 
 		<div slot="content" class="w-full">

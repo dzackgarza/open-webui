@@ -7,6 +7,7 @@
 	import { local, link, type Project, type Summary } from '$lib/cos';
 	import Folder from '$lib/components/icons/Folder.svelte';
 	import CosChatStats from '$lib/components/layout/Sidebar/CosChatStats.svelte';
+	import CosProjectStats from '$lib/components/layout/Sidebar/CosProjectStats.svelte';
 	import ChatBubble from '$lib/components/icons/ChatBubble.svelte';
 
 	type Hit = { id: string; messageId: string; fragment: string; score: number };
@@ -176,21 +177,25 @@
 					on:dragover|preventDefault on:drop|preventDefault={() => drop(null)}>{label}</button>
 			{/each}
 			{#each folders.filter((p) => !p.parents.some((a) => folded.has(a.id))) as p (p.id)}
-				<div class="flex items-center" style:padding-left={p.parents.length * 14 + 'px'}>
-					<button aria-label={'Toggle ' + p.name} aria-expanded={!folded.has(p.id)}
-						on:click={() => folded = new Set(folded.has(p.id) ? [...folded].filter((id) => id !== p.id) : [...folded, p.id])}>
-						{folded.has(p.id) ? '›' : '⌄'}
-					</button>
-					<button class="flex min-w-0 grow items-center gap-2" aria-pressed={project === p.id}
-						draggable={$link === 'connected'} on:dragstart={() => dragging = p.id} on:dragend={() => dragging = ''}
-						on:dragover|preventDefault on:drop|preventDefault={(e) => {
-							const y = (e.clientY - e.currentTarget.getBoundingClientRect().top) / e.currentTarget.clientHeight;
-							if (dragging && (y < 0.25 || y > 0.75)) drop(p.parent, p.position + Number(y > 0.75));
-							else drop(p.id);
-						}} on:click={() => project = p.id}>
-						<Folder /><span class="truncate">{p.name}</span>
-					</button>
-				</div>
+				<CosProjectStats name={p.name} stats={p.stats} disabled={!!dragging}>
+					{#snippet child({ props, focus })}
+						<div {...props} class="flex items-center" style:padding-left={p.parents.length * 14 + 'px'}>
+							<button {...focus} aria-label={'Toggle ' + p.name} aria-expanded={!folded.has(p.id)}
+								on:click={() => folded = new Set(folded.has(p.id) ? [...folded].filter((id) => id !== p.id) : [...folded, p.id])}>
+								{folded.has(p.id) ? '›' : '⌄'}
+							</button>
+							<button {...focus} class="flex min-w-0 grow items-center gap-2" aria-pressed={project === p.id}
+								draggable={$link === 'connected'} on:dragstart={() => dragging = p.id} on:dragend={() => dragging = ''}
+								on:dragover|preventDefault on:drop|preventDefault={(e) => {
+									const y = (e.clientY - e.currentTarget.getBoundingClientRect().top) / e.currentTarget.clientHeight;
+									if (dragging && (y < 0.25 || y > 0.75)) drop(p.parent, p.position + Number(y > 0.75));
+									else drop(p.id);
+								}} on:click={() => project = p.id}>
+								<Folder /><span class="truncate">{p.name}</span>
+							</button>
+						</div>
+					{/snippet}
+				</CosProjectStats>
 			{/each}
 			<fieldset disabled={$link === 'lost'} class="mt-3 flex flex-wrap border-t border-base-200 pt-2 dark:border-base-700">
 				<button on:click={() => nameProject(null)}>New project</button>

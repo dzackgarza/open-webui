@@ -28,7 +28,7 @@
 	export let folderId: string | null = null;
 	export let pinned = false;
 
-	let show = false;
+	export let show = false;
 </script>
 
 <Dropdown

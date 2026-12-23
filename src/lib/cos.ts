@@ -23,6 +23,15 @@ export type ChatStats = Pick<
 	Summary,
 	'createdAt' | 'state' | 'readAt' | 'turns' | 'tokens' | 'lastMessage'
 >;
+export type ProjectStats = {
+	chats: number;
+	read: number;
+	partial: number;
+	turns: number;
+	tokens: number;
+	firstChat: string | null;
+	lastMessage: number | null;
+};
 export type Project = {
 	id: string;
 	name: string;
@@ -31,7 +40,10 @@ export type Project = {
 	observedId: string | null;
 	count: number;
 	pinned: boolean;
+	stats: ProjectStats;
 };
+export const statsTime = (at: string | number) =>
+	new Date(at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
 const projectRow = (project: Project) => ({
 	id: project.id,
 	name: project.name,
@@ -40,6 +52,7 @@ const projectRow = (project: Project) => ({
 	observed_id: project.observedId,
 	chat_count: project.count,
 	pinned: project.pinned,
+	stats: project.stats,
 	data: { description: '' },
 	meta: {}
 });
@@ -933,9 +946,10 @@ const routes: [string, RegExp, Answer][] = [
 					? []
 					: projects
 							.filter((project: Project) => project.name.toLowerCase().includes(text.toLowerCase()))
-							.map((project: Project) =>
-								result({ id: project.id, kind: 'project', title: project.name, context: 'Project' })
-							))
+							.map((project: Project) => ({
+								...result({ id: project.id, kind: 'project', title: project.name, context: 'Project' }),
+								projectStats: project.stats
+							})))
 			];
 			const count = (state?: string) =>
 				chats
