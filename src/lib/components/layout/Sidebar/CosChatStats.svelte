@@ -61,7 +61,11 @@
 		'aria-expanded': expanded,
 		'aria-controls': controls,
 		...props
-	}: RowProps): RowProps => (available ? { ...props, title: undefined } : props);
+	}: RowProps): RowProps => ({
+		...props,
+		'data-sveltekit-preload-data': 'off',
+		...(available ? { title: undefined } : {})
+	});
 
 	const time = (at: string | number) =>
 		new Date(at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
