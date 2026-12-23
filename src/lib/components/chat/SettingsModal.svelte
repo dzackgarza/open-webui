@@ -195,8 +195,8 @@
 	const sectionNine = [
 		'general',
 		'shortcuts',
-		'archived_chats',
 		'data_controls',
+		'archived_chats',
 		'cos_shared',
 		'cos_cache',
 		'cos_sync',
