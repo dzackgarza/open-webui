@@ -100,7 +100,7 @@
 								void goto(`/c/${id}`);
 							}}
 						>
-							<ChatBubble className="size-4 shrink-0" />
+							<ChatBubble className="size-3.5 shrink-0" strokeWidth="2" />
 							<span class="min-w-0 flex-1 truncate text-base-800 dark:text-base-100"
 								>{titles[id] ?? ''}</span
 							>

@@ -24,6 +24,7 @@
 	import FolderTags from './FolderTags.svelte';
 	import FolderChatMenu from './FolderChatMenu.svelte';
 	import FolderChatLink from './FolderChatLink.svelte';
+	import ChatBubble from '$lib/components/icons/ChatBubble.svelte';
 	import Icon from '$lib/components/chat/FileNav/Icon.svelte';
 	import FolderStatusControl from './FolderStatus.svelte';
 	import FolderPriorityControl from './FolderPriority.svelte';
@@ -248,6 +249,7 @@
 					{/if}
 				</span>
 			{/if}
+			<span class="flex h-5 shrink-0 items-center"><ChatBubble className="size-3.5" strokeWidth="2" /></span>
 			{#if renaming === chat.id}
 				<input
 					bind:this={renameInput}

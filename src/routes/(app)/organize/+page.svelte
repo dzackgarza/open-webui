@@ -237,7 +237,7 @@
 								on:dragover|preventDefault on:drop|preventDefault={() => {
 									if (active && sort === 'position' && row.projectId === project && !dragging) drop(project, row.position);
 								}}>
-								<td><div class="flex items-center gap-2"><ChatBubble className="size-4 shrink-0" />{row.title}</div>
+								<td><div class="flex items-center gap-2"><ChatBubble className="size-3.5 shrink-0" strokeWidth="2" />{row.title}</div>
 									{#if content}<div class="mt-1 pl-6 text-xs text-base-500">{hits.get(row.id)?.fragment ?? ''}</div>{/if}
 								</td>
 								<td>{row.path}</td><td>{new Date(row.createdAt).toLocaleDateString()}</td><td>{new Date(row.updatedAt).toLocaleDateString()}</td>
