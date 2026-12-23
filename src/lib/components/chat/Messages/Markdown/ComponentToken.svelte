@@ -208,7 +208,6 @@
 		list.filter((item) => item.type === 'component' && 'name' in item && item.name === part);
 
 	let open = $state(false);
-	let failed = $state<string | null>(null);
 
 	const run = async (handler: Json | undefined) => {
 		if (typeof handler !== 'string') return true;
@@ -419,9 +418,11 @@
 	<span class="underline decoration-dotted underline-offset-2">{textOf(result.value) ?? ''}</span>
 {:else if chart}
 	<ComponentChart {chart} />
+{:else if name === 'image' && /^https?:/i.test(textOf(props.src) ?? '')}
+	<ComponentLink url={textOf(props.src) ?? ''}>{textOf(props.alt) ?? props.src}</ComponentLink>
 {:else if name === 'image'}
 	<img
-		src={safeImageUrl(textOf(props.src) ?? '', true)}
+		src={safeImageUrl(textOf(props.src) ?? '')}
 		alt={textOf(props.alt) ?? ''}
 		class="max-w-full"
 		style={declarations({
@@ -437,13 +438,16 @@
 		class="my-2 w-full overflow-hidden rounded-xl bg-base-100 dark:bg-base-800"
 		style={frame}
 	>
-		{#if image && image.src !== failed}
-			<img
-				src={safeImageUrl(image.src, true)}
-				alt={image.title ?? textOf(props.query) ?? ''}
-				class="!my-0 size-full object-cover"
-				onerror={() => (failed = image.src)}
-			/>
+		{#if image}
+			<a
+				href={safeLinkUrl(image.src)}
+				target="_blank"
+				rel="noopener noreferrer"
+				class="flex size-full min-h-24 flex-col items-center justify-center gap-1.5 px-4 text-center text-xs !no-underline {textColors.secondary}"
+			>
+				<Photo className="size-6 shrink-0" strokeWidth="1.5" />
+				<span class="line-clamp-2">{image.title ?? textOf(props.query) ?? image.src}</span>
+			</a>
 		{:else}
 			<div
 				role="img"
