@@ -12,8 +12,10 @@
 		link,
 		local,
 		retryOf,
-		unread
+		unread,
+		type ChatStats
 	} from '$lib/cos';
+	import CosChatStats from '$lib/components/layout/Sidebar/CosChatStats.svelte';
 	import Modal from '$lib/components/common/Modal.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import XMark from '$lib/components/icons/XMark.svelte';
@@ -23,24 +25,41 @@
 
 	let titles: Record<string, string> = {};
 	let projectOf: Record<string, string | null> = {};
+	let statsOf: Record<string, ChatStats | null> = {};
+	const asked = new Set<string>();
 	let projects: Promise<Record<string, string>> | null = null;
 	$: rows = Object.entries($chatMarks).sort(([, a], [, b]) => b.at - a.at);
-	$: if ($activityOpen) {
+	const load = (open: boolean, ids: string[]) => {
+		if (!open) {
+			asked.clear();
+			return;
+		}
 		projects ??= local('/api/projects').then(
 			({ items }: { items: { id: string; name: string }[] }) =>
 				Object.fromEntries(items.map(({ id, name }) => [id, name]))
 		);
-		for (const [id] of rows)
-			if (!(id in titles)) {
-				titles[id] = '';
+		for (const id of ids)
+			if (!asked.has(id)) {
+				asked.add(id);
 				void local(`/api/status?id=${id}`)
-					.then(async ({ title, projectId }) => {
-						titles = { ...titles, [id]: title };
-						projectOf = { ...projectOf, [id]: projectId ? (await projects)![projectId] : null };
+					.then(async (chat) => {
+						titles = { ...titles, [id]: chat.title };
+						statsOf = { ...statsOf, [id]: chat };
+						projectOf = {
+							...projectOf,
+							[id]: chat.projectId ? (await projects)![chat.projectId] : null
+						};
 					})
-					.catch(() => (titles = { ...titles, [id]: $i18n.t('New Chat') }));
+					.catch(() => {
+						titles = { ...titles, [id]: $i18n.t('New Chat') };
+						statsOf = { ...statsOf, [id]: null };
+					});
 			}
-	}
+	};
+	$: load(
+		$activityOpen,
+		rows.map(([id]) => id)
+	);
 	const shown = (mark: { running: boolean; needsInput: boolean; unread: boolean }) =>
 		[
 			mark.running ? 'Running' : null,
@@ -91,29 +110,34 @@
 			<ul class="flex flex-col">
 				{#each rows as [id, mark] (id)}
 					<li class="flex items-center gap-2 rounded-lg hover:bg-base-50 dark:hover:bg-base-850">
-						<a
-							class="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5"
-							href="/c/{id}"
-							id="cos-activity-{id}"
-							on:click|preventDefault={() => {
-								activityOpen.set(false);
-								void goto(`/c/${id}`);
-							}}
-						>
-							<ChatBubble className="size-3.5 shrink-0" strokeWidth="2" />
-							<span class="min-w-0 flex-1 truncate text-base-800 dark:text-base-100"
-								>{titles[id] ?? ''}</span
-							>
-							{#if projectOf[id]}
-								<span class="shrink-0 truncate text-xs text-base-500 dark:text-base-400"
-									>{projectOf[id]}</span
+						<CosChatStats title={titles[id] ?? ''} stats={statsOf[id]}>
+							{#snippet child({ props })}
+								<a
+									{...props}
+									class="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5"
+									href="/c/{id}"
+									id="cos-activity-{id}"
+									on:click|preventDefault={() => {
+										activityOpen.set(false);
+										void goto(`/c/${id}`);
+									}}
 								>
-							{/if}
-							<span class="shrink-0 text-base-500 dark:text-base-400">{shown(mark)}</span>
-							<span class="shrink-0 tabular-nums text-xs text-base-400 dark:text-base-500"
-								>{hhmm(mark.at)}</span
-							>
-						</a>
+									<ChatBubble className="size-3.5 shrink-0" strokeWidth="2" />
+									<span class="min-w-0 flex-1 truncate text-base-800 dark:text-base-100"
+										>{titles[id] ?? ''}</span
+									>
+									{#if projectOf[id]}
+										<span class="shrink-0 truncate text-xs text-base-500 dark:text-base-400"
+											>{projectOf[id]}</span
+										>
+									{/if}
+									<span class="shrink-0 text-base-500 dark:text-base-400">{shown(mark)}</span>
+									<span class="shrink-0 tabular-nums text-xs text-base-400 dark:text-base-500"
+										>{hhmm(mark.at)}</span
+									>
+								</a>
+							{/snippet}
+						</CosChatStats>
 						{#if mark.needsInput}
 							{@const retry = retryOf(mark.failed ?? undefined)}
 							{@const reason = retry ? $blocked : later}

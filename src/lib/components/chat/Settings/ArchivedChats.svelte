@@ -19,6 +19,7 @@
 	} from '$lib/apis/chats';
 	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 	import { mutationReason } from '$lib/cos';
+	import CosChatStats from '$lib/components/layout/Sidebar/CosChatStats.svelte';
 	import Unavailable from '$lib/components/layout/Sidebar/Unavailable.svelte';
 	import { chatId, showSettings, user, visibleControls } from '$lib/stores';
 	import { refreshChatList } from '$lib/stores/chatList';
@@ -327,18 +328,23 @@
 					{#each chatList as chat (chat.id)}
 						<div class="flex w-full justify-between gap-2 px-1 py-1 text-xs" role="row">
 							<div class="mr-auto min-w-0 max-w-xl flex-1 self-center" role="cell">
-								<a
-									class="block truncate text-base-800 hover:text-base-1000 dark:text-base-200 dark:hover:text-base-0"
-									href={`/c/${chat.id}`}
-									title={chat?.title}
-									on:click={(event) => {
-										event.preventDefault();
-										showSettings.set(false);
-										goto(`/c/${chat.id}`);
-									}}
-								>
-									{chat?.title}
-								</a>
+								<CosChatStats title={chat.title} stats={chat.stats}>
+									{#snippet child({ props })}
+										<a
+											class="block truncate text-base-800 hover:text-base-1000 dark:text-base-200 dark:hover:text-base-0"
+											href={`/c/${chat.id}`}
+											title={chat?.title}
+											{...props}
+											on:click={(event) => {
+												event.preventDefault();
+												showSettings.set(false);
+												goto(`/c/${chat.id}`);
+											}}
+										>
+											{chat?.title}
+										</a>
+									{/snippet}
+								</CosChatStats>
 							</div>
 							<div
 								class="hidden w-24 shrink-0 self-center justify-end text-base-600 dark:text-base-500 sm:flex"

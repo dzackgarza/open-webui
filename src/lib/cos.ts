@@ -12,8 +12,17 @@ export type Summary = {
 	pinned: boolean;
 	projectId: string | null;
 	archived: boolean;
+	state: string;
+	readAt: string | null;
+	turns: number | null;
+	tokens: number | null;
+	lastMessage: number | null;
 	fragment?: string | null;
 };
+export type ChatStats = Pick<
+	Summary,
+	'createdAt' | 'state' | 'readAt' | 'turns' | 'tokens' | 'lastMessage'
+>;
 export type Project = {
 	id: string;
 	name: string;
@@ -674,9 +683,10 @@ const operation = async (action: {
 };
 
 export const selectVersion = (id: string, node: string) => operation({ kind: 'select', id, node });
-const row = ({ id, title, updatedAt, fragment }: Summary) => {
+const row = (stats: Summary) => {
+	const { id, title, updatedAt, fragment } = stats;
 	const at = Date.parse(updatedAt) / 1000;
-	return { id, title, updated_at: at, created_at: at, last_read_at: at, snippet: fragment };
+	return { id, title, updated_at: at, created_at: at, last_read_at: at, snippet: fragment, stats };
 };
 const list = async (path: string, page: string | null) =>
 	(await local(`${path}&offset=${(Number(page ?? 1) - 1) * 100}`)).items.map(row);
@@ -916,7 +926,8 @@ const routes: [string, RegExp, Answer][] = [
 							}),
 							snippet: item.fragment ?? '',
 							updated_at: Date.parse(item.updatedAt) / 1000,
-							archived: item.archived
+							archived: item.archived,
+							stats: item
 						}))),
 				...(kind === 'chat'
 					? []

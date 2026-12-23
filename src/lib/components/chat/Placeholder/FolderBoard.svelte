@@ -49,10 +49,8 @@
 	const canEdit = getContext<Readable<CanEditChat> | undefined>('folder-can-edit');
 
 	export let columns: BoardGroup[] = [];
-	/** Optional swimlanes; cards are placed by `rowOf`. */
 	export let rows: BoardGroup[] | null = null;
 	export let rowOf: (chat: WorkspaceChat) => string[] = () => [];
-	/** What a drop into this cell sets: status and/or priority, or nothing. */
 	export let dropTargets: (column: string, row: string | null) => [Field, string][] = (column) => [
 		['status', column]
 	];
@@ -71,7 +69,6 @@
 	let over = '';
 	let collapsed: Record<string, boolean> = {};
 
-	// Inline rename, like the list rows.
 	let renaming = '';
 	let renameValue = '';
 	let renameInput: HTMLInputElement;
@@ -103,7 +100,6 @@
 	const cellKey = (column: string, row: string | null) => `${column}\u0000${row ?? ''}`;
 	const valueOf = (chat: WorkspaceChat, field: Field): string =>
 		field === 'status' ? statusKey(chat.status) : priorityKey(chat.priority);
-	// The changes a drop here would make to this chat.
 	const changesFor = (chat: WorkspaceChat, column: string, row: string | null) =>
 		dropTargets(column, row).filter(([field, value]) => valueOf(chat, field) !== value);
 	$: canDrop = (column: string, row: string | null) => dropTargets(column, row).length > 0;
@@ -215,7 +211,6 @@
 		}}
 	>
 		<div class="flex items-start gap-1.5">
-			<!-- Status, its time, then priority, on the title's first line. -->
 			<div class="-ml-0.5 flex shrink-0 items-center gap-0.5">
 				<FolderStatusControl {chat} disabled={!!saving || loading} onChange={onMove} />
 				{#if chat.status_since && chat.status}
@@ -226,7 +221,6 @@
 				{/if}
 			</div>
 			{#if chat.pending_approval || chat.active || unread}
-				<!-- Centered on the title's first line; same distance from the icons as in the list. -->
 				<span class="-ml-0.5 flex h-5 w-3 shrink-0 items-center justify-center">
 					{#if chat.pending_approval}
 						<span
@@ -267,7 +261,7 @@
 				<FolderChatLink
 					chatId={chat.id}
 					title={chat.title}
-					side="right"
+					stats={chat.stats}
 					disabled={!!dragged}
 					className="min-w-0 flex-1 line-clamp-2 text-[0.8125rem] leading-5 outline-none focus-visible:underline {unread
 						? 'text-base-900 dark:text-base-0'
@@ -294,7 +288,6 @@
 			</p>
 		{/if}
 
-		<!-- Lines up with the title, past the status and priority icons. -->
 		<div class="relative mt-2 flex min-h-5 items-center gap-2 {showPriority ? 'pl-11.5' : 'pl-6'}">
 			<div class="flex min-w-0 flex-1">
 				<FolderTags {chat} onChange={onTagsChange} />
@@ -316,7 +309,6 @@
 				>
 			</Tooltip>
 			{#if $canEdit?.(chat)}
-				<!-- Covers the date on hover, focus, or while open; touch always shows the menu. -->
 				<div
 					class="absolute inset-y-0 right-0 flex w-14 items-center justify-end bg-base-0 group-hover:opacity-100 group-focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100 dark:bg-base-900 [@media(hover:hover)]:opacity-0"
 				>
@@ -351,7 +343,6 @@
 {/snippet}
 
 {#if !rows}
-	<!-- Columns only: each column runs full height and scrolls on its own. -->
 	<div
 		class="scrollbar-hidden flex h-full min-h-0 gap-2 overflow-x-auto px-3 pt-1 pb-2"
 		aria-label={$i18n.t('Conversation board')}
@@ -387,7 +378,6 @@
 		{@render addStatus()}
 	</div>
 {:else}
-	<!-- Swimlanes: the board scrolls as one; column headers stick to the top. -->
 	<div
 		class="scrollbar-hidden h-full min-h-0 overflow-auto px-3 pt-1"
 		style="padding-bottom: calc(var(--folder-composer-space, 0px) + 0.5rem)"

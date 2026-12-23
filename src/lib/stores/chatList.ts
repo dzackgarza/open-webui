@@ -3,10 +3,12 @@ import { getChatList, getPinnedChatList } from '$lib/apis/chats';
 import { getActiveFolders, type ActiveFolder } from '$lib/apis/folders';
 import { markFolderChatsDirty, updateFolderChatLists } from './folderStates';
 import { renameChatTabs } from './chatViewStates';
+import type { ChatStats } from '$lib/cos';
 
 type ChatListItem = {
 	id: string;
 	pending_approval?: boolean;
+	stats?: ChatStats;
 	[key: string]: unknown;
 };
 

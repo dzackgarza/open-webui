@@ -15,6 +15,7 @@
 	import FolderIcon from '$lib/components/icons/Folder.svelte';
 	import ChevronDown from '$lib/components/icons/ChevronDown.svelte';
 	import XMark from '$lib/components/icons/XMark.svelte';
+	import CosChatStats from './Sidebar/CosChatStats.svelte';
 	import HighlightedText from './Search/HighlightedText.svelte';
 
 	const i18n: any = getContext('i18n');
@@ -30,6 +31,7 @@
 	let loading = false;
 	let error = '';
 	let panel = false;
+	let arrowed = false;
 	let input: HTMLInputElement;
 	let list: HTMLDivElement;
 	let request: AbortController | undefined;
@@ -66,7 +68,8 @@
 				updated_at: Number(chat.updated_at),
 				shared: false,
 				pinned: false,
-				archived: false
+				archived: false,
+				stats: chat.stats
 			}));
 			return;
 		}
@@ -126,6 +129,7 @@
 		if (panel || (event.target !== input && event.target !== list)) return;
 		if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
 			event.preventDefault();
+			arrowed = true;
 			select(selectedIndex + (event.key === 'ArrowDown' ? 1 : -1));
 		} else if (event.key === 'Enter' && selected) {
 			event.preventDefault();
@@ -256,49 +260,57 @@
 					aria-labelledby="workspace-search-results-label"
 					tabindex="-1"
 					class="outline-hidden"
+					on:pointermove={(event) => {
+						if (event.movementX || event.movementY) arrowed = false;
+					}}
 				>
 					{#each results as result, index (result.id)}
-						<!-- svelte-ignore a11y-click-events-have-key-events -->
-						<div
-							id="search-result-{index}"
-							role="option"
-							aria-selected={selectedIndex === index}
-							tabindex="-1"
-							data-index={index}
-							class="flex min-h-8 cursor-pointer items-center gap-2 rounded-xl px-2 py-1 text-left font-normal transition-colors duration-75 {selectedIndex ===
-							index
-								? selectionClass
-								: 'hover:bg-base-50/40 dark:hover:bg-base-800/40'}"
-							on:mouseenter={() => (selectedIndex = index)}
-							on:click={() => {
-								selectedIndex = index;
-								input?.focus();
-							}}
-							on:dblclick={() => open(result)}
-						>
-							<svelte:component
-								this={icons[result.kind]}
-								className="size-3.5 shrink-0 text-base-500 dark:text-base-400"
-							/>
-							<div class="min-w-0 flex-1">
-								<div class="flex items-center gap-2 leading-5">
-									<span class="min-w-0 flex-1 truncate"
-										><HighlightedText text={result.title} {query} /></span
-									>{#if result.archived}<span
-											class="shrink-0 rounded-md bg-base-100 px-1 text-[0.625rem] text-base-600 dark:bg-base-800 dark:text-base-300"
-											>{$i18n.t('Archived')}</span
-										>{/if}{#if result.context}<span
-											class="hidden max-w-[35%] truncate text-[0.6875rem] text-base-500 dark:text-base-400 sm:block"
-											>{result.context}</span
-										>{/if}
+						<CosChatStats title={result.title} stats={result.stats} disabled={arrowed}>
+							{#snippet child({ props })}
+								<!-- svelte-ignore a11y-click-events-have-key-events -->
+								<div
+									{...props}
+									id="search-result-{index}"
+									role="option"
+									aria-selected={selectedIndex === index}
+									tabindex="-1"
+									data-index={index}
+									class="flex min-h-8 cursor-pointer items-center gap-2 rounded-xl px-2 py-1 text-left font-normal transition-colors duration-75 {selectedIndex ===
+									index
+										? selectionClass
+										: 'hover:bg-base-50/40 dark:hover:bg-base-800/40'}"
+									on:mouseenter={() => (selectedIndex = index)}
+									on:click={() => {
+										selectedIndex = index;
+										input?.focus();
+									}}
+									on:dblclick={() => open(result)}
+								>
+									<svelte:component
+										this={icons[result.kind]}
+										className="size-3.5 shrink-0 text-base-500 dark:text-base-400"
+									/>
+									<div class="min-w-0 flex-1">
+										<div class="flex items-center gap-2 leading-5">
+											<span class="min-w-0 flex-1 truncate"
+												><HighlightedText text={result.title} {query} /></span
+											>{#if result.archived}<span
+													class="shrink-0 rounded-md bg-base-100 px-1 text-[0.625rem] text-base-600 dark:bg-base-800 dark:text-base-300"
+													>{$i18n.t('Archived')}</span
+												>{/if}{#if result.context}<span
+													class="hidden max-w-[35%] truncate text-[0.6875rem] text-base-500 dark:text-base-400 sm:block"
+													>{result.context}</span
+												>{/if}
+										</div>
+										{#if query.trim() && result.snippet}<div
+												class="truncate text-xs leading-4 text-base-500 dark:text-base-400"
+											>
+												<HighlightedText text={result.snippet} {query} />
+											</div>{/if}
+									</div>
 								</div>
-								{#if query.trim() && result.snippet}<div
-										class="truncate text-xs leading-4 text-base-500 dark:text-base-400"
-									>
-										<HighlightedText text={result.snippet} {query} />
-									</div>{/if}
-							</div>
-						</div>
+							{/snippet}
+						</CosChatStats>
 					{/each}
 				</div>
 				{#if loading && !results.length}<div

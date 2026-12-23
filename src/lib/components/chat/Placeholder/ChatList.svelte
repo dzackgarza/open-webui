@@ -52,8 +52,6 @@
 	export let onPriority: (chat: WorkspaceChat, priority: FolderPriority) => Promise<void>;
 	export let onTagsChange: () => Promise<void>;
 
-	// Same payload as the sidebar chat item, so a row can be dropped into split view
-	// or onto the composer.
 	const chatDragStartHandler = (event: DragEvent, chat: WorkspaceChat) => {
 		if (!event.dataTransfer) return;
 		event.dataTransfer.setData('text/plain', JSON.stringify({ type: 'chat', id: chat.id }));
@@ -64,7 +62,6 @@
 	let collapsed: Record<string, boolean> = {};
 	let menuOpen: Record<string, boolean> = {};
 
-	// Inline rename, like the sidebar chat item.
 	let renaming = '';
 	let renameValue = '';
 	async function startRename(chat: WorkspaceChat) {
@@ -105,7 +102,6 @@
 		openFolderChat(chat, appLayout, event);
 	}
 
-	// j/k and arrow keys move between rows, like Linear.
 	function navigate(event: KeyboardEvent) {
 		const keys: Record<string, number> = { ArrowDown: 1, j: 1, ArrowUp: -1, k: -1 };
 		const step = keys[event.key];
@@ -120,7 +116,6 @@
 		next.scrollIntoView({ block: 'nearest' });
 	}
 
-	// Ungrouped lists page in as the end of the list scrolls into view.
 	function sentinel(node: HTMLElement, id: string) {
 		let current = id;
 		const observer = new IntersectionObserver(
@@ -152,7 +147,6 @@
 	{#each groups as group (group.id)}
 		{@const chats = group.page?.chats ?? []}
 		{#if group.label}
-			<!-- The header itself is frosted, so rows scrolling under it blur and a chat background image still shows around it. -->
 			<div class="sticky top-0 z-[1] mt-1.5 first:mt-0">
 				<div class="group-header flex h-8 items-center gap-2 rounded-xl pl-2 pr-3 backdrop-blur-md">
 					<button
@@ -207,12 +201,10 @@
 						on:dragstart={(event) => chatDragStartHandler(event, chat)}
 						on:click={(event) => open(event, chat)}
 					>
-						<!-- Status, its time, priority, then the marker dot a little apart. -->
 						<div class="flex shrink-0 items-center gap-1">
 							<div class="flex items-center gap-0.5">
 								<FolderStatusControl {chat} disabled={!!saving || loading} onChange={onMove} />
 								{#if showStatusTime}
-									<!-- Time in status; fixed width keeps priorities and titles aligned across rows. -->
 									<span class="flex w-6 shrink-0"><FolderStatusTime {chat} /></span>
 								{/if}
 								{#if showPriority}
@@ -223,7 +215,6 @@
 									/>
 								{/if}
 							</div>
-							<!-- Same marker as the sidebar chat item; takes no space when absent. -->
 							{#if chat.pending_approval || chat.active || unread}
 								<span class="flex size-3 shrink-0 items-center justify-center">
 									{#if chat.pending_approval}
@@ -274,6 +265,7 @@
 									rowLink
 									chatId={chat.id}
 									title={chat.title}
+									stats={chat.stats}
 									disabled={!!menuOpen[chat.id]}
 									className="min-w-0 shrink truncate rounded text-[0.8125rem] leading-5 outline-none focus-visible:underline {unread
 										? 'text-base-900 dark:text-base-0'
@@ -307,7 +299,6 @@
 									owner={{ id: chat.user_id, name: chat.owner_name ?? null }}
 								/>
 							</div>
-							<!-- The menu takes the date's place on hover, so nothing shifts. -->
 							<div
 								class="{$canEdit?.(chat)
 									? 'date-slot'
@@ -367,7 +358,6 @@
 </div>
 
 <style>
-	/* A translucent tint, so the frosted header picks up the page background. */
 	.group-header {
 		background: color-mix(in oklab, var(--color-base-50) 80%, transparent);
 	}
@@ -375,7 +365,6 @@
 		background: color-mix(in oklab, var(--color-base-850) 60%, transparent);
 	}
 
-	/* The menu replaces the date on hover, focus, or while open; touch shows the menu. */
 	@media (hover: hover) {
 		.date-slot:not(.open) .chat-menu {
 			opacity: 0;

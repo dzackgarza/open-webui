@@ -1,6 +1,6 @@
 <script lang="ts">
 	import ChatBubble from '$lib/components/icons/ChatBubble.svelte';
-	import { chatMarks, mutationReason, pendingChanges } from '$lib/cos';
+	import { chatMarks, mutationReason, pendingChanges, type ChatStats } from '$lib/cos';
 	import { toast } from 'svelte-sonner';
 	import dayjs, { getDayjsLocale } from '$lib/dayjs';
 	import relativeTime from 'dayjs/plugin/relativeTime';
@@ -32,6 +32,7 @@
 	import { getCachedChat, pendingChatRequest, requestChat } from '$lib/stores/chatCache';
 
 	import ChatMenu from './ChatMenu.svelte';
+	import CosChatStats from './CosChatStats.svelte';
 	import DeleteConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 	import PinSlashIcon from './icons/PinSlash.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
@@ -66,6 +67,7 @@
 	export let updatedAt: number | null = null;
 	export let lastReadAt: number | null = null;
 	export let archived = false;
+	export let stats: ChatStats | undefined = undefined;
 	export let active = false;
 	export let pendingApproval = false;
 
@@ -534,18 +536,23 @@
 					/>
 				</div>
 			{/if}
-			<a
-				class="flex min-w-0 flex-1 items-center"
-				href="/c/{id}"
-				aria-label={chatTitle || title}
-				aria-current={id === $chatId ? 'page' : undefined}
-				on:pointerdown={pressChatHandler}
-				on:click={selectChatHandler}
-				on:dblclick={renameChatFromDoubleClick}
-				draggable={!readonly}
-			>
-				{@render chatItemContent()}
-			</a>
+			<CosChatStats {title} {stats} disabled={selecting || menuOpen}>
+				{#snippet child({ props })}
+					<a
+						{...props}
+						class="flex min-w-0 flex-1 items-center"
+						href="/c/{id}"
+						aria-label={chatTitle || title}
+						aria-current={id === $chatId ? 'page' : undefined}
+						on:pointerdown={pressChatHandler}
+						on:click={selectChatHandler}
+						on:dblclick={renameChatFromDoubleClick}
+						draggable={!readonly}
+					>
+						{@render chatItemContent()}
+					</a>
+				{/snippet}
+			</CosChatStats>
 		</div>
 	{/if}
 

@@ -1,17 +1,14 @@
 import type { ChatParticipant } from '$lib/apis/folders';
+import type { ChatStats } from '$lib/cos';
 import { tagColors, type FolderTag, type TagColor } from './tags';
 
-// Folder list and board views page through a folder's chats this many at a time.
 export const FOLDER_PAGE_SIZE = 50;
 export type FolderActivity = 'unread' | 'generating' | 'waiting_for_approval' | 'idle';
 
-// Chats only have "No status" built in; every other status is defined per folder.
-// A chat's status is null when it has none; 'none' is only the key for that group, column and filter.
 export const NO_STATUS = 'none';
 export const statusGlyphs = ['backlog', 'todo', 'in_progress', 'waiting', 'done'] as const;
 export type StatusGlyph = (typeof statusGlyphs)[number];
 export type FolderStatus = string;
-// A status shows an emoji when `icon` is set, otherwise its glyph in its color.
 export type CustomStatus = {
 	id: string;
 	name: string;
@@ -21,7 +18,6 @@ export type CustomStatus = {
 };
 export type StatusDef = CustomStatus & { custom: boolean };
 
-// Ready-made statuses offered as suggestions when adding statuses; folders start with none.
 export const suggestedStatuses: CustomStatus[] = [
 	{ id: 'backlog', name: 'Backlog', glyph: 'backlog', color: 'gray' },
 	{ id: 'todo', name: 'To do', glyph: 'todo', color: 'gray' },
@@ -49,7 +45,6 @@ export const customStatuses = (meta?: { statuses?: unknown } | null): CustomStat
 		}));
 };
 
-// "No status" first, then the folder's statuses in its own order (matches the server).
 export const statusDefs = (
 	meta: { statuses?: unknown } | null | undefined,
 	t: (key: string) => string
@@ -58,14 +53,10 @@ export const statusDefs = (
 	...customStatuses(meta).map((item) => ({ ...item, custom: true }))
 ];
 
-// Priorities are fixed, most urgent first. A chat's priority is null when it has none;
-// 'none' is only the key for that group, column and filter, like NO_STATUS.
 export const NO_PRIORITY = 'none';
 export const priorities = ['urgent', 'high', 'medium', 'low'] as const;
-/** A priority, or NO_PRIORITY as a group, column or filter key. */
 export type FolderPriority = (typeof priorities)[number] | typeof NO_PRIORITY;
 export type PriorityDef = { id: FolderPriority; name: string };
-// Picker order.
 export const priorityDefs = (t: (key: string) => string): PriorityDef[] => [
 	{ id: NO_PRIORITY, name: t('No priority') },
 	{ id: 'urgent', name: t('Urgent') },
@@ -98,11 +89,8 @@ export type WorkspaceChat = {
 	owner_name?: string;
 	tags: FolderTag[];
 	status: FolderStatus | null;
-	/** When the chat would have entered its status if all its time there were one stretch (seconds); earlier stretches count, so going back doesn't reset it. Null for no status or older chats. */
 	status_since?: number | null;
-	/** When the current stretch in this status began (seconds). */
 	status_entered_at?: number | null;
-	/** Earlier time per status, in seconds, from before the current stretch. */
 	status_durations?: Record<string, number>;
 	priority?: Exclude<FolderPriority, typeof NO_PRIORITY> | null;
 	updated_at: number;
@@ -112,19 +100,16 @@ export type WorkspaceChat = {
 	active?: boolean;
 	pending_approval?: boolean;
 	search_snippet?: string | null;
-	/** Set when an automation made this chat. */
 	automation_id?: string | null;
+	stats?: ChatStats;
 };
 export const statusKey = (status?: FolderStatus | null) => status ?? NO_STATUS;
 
-// Folder editors may change any chat's tags, status and priority; others only their own.
-// The folder view shares this check as context; the server enforces the same rule.
 export type CanEditChat = (chat: Pick<WorkspaceChat, 'user_id'>) => boolean;
 
 export type WorkspacePage = { chats: WorkspaceChat[]; total: number; has_more: boolean };
 export type FolderUser = { id: string; name: string; count: number };
 
-// Folders missing from the saved order go last, by name.
 export const sortFolders = <T extends { id: string; name?: string }>(
 	folders: T[],
 	order: string[] = []

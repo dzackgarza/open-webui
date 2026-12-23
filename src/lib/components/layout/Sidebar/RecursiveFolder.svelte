@@ -908,6 +908,7 @@
 									<ChatItem
 										id={chat.id}
 										title={chat.title}
+										stats={chat.stats}
 										createdAt={chat.created_at}
 										updatedAt={chat.updated_at}
 										lastReadAt={chat.last_read_at}

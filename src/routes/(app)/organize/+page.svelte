@@ -6,6 +6,7 @@
 	import { refreshFolderChatLists } from '$lib/stores/chatList';
 	import { local, link, type Project, type Summary } from '$lib/cos';
 	import Folder from '$lib/components/icons/Folder.svelte';
+	import CosChatStats from '$lib/components/layout/Sidebar/CosChatStats.svelte';
 	import ChatBubble from '$lib/components/icons/ChatBubble.svelte';
 
 	type Hit = { id: string; messageId: string; fragment: string; score: number };
@@ -231,17 +232,21 @@
 					</thead>
 					<tbody>
 						{#each rows as row (row.id)}
-							<tr aria-selected={selected.has(row.id)} draggable={$link === 'connected'}
-								on:click={(e) => select(e, row.id)} on:dblclick={() => open(row.id)}
-								on:dragstart={() => { dragging = ''; if (!selected.has(row.id)) selected = new Set([row.id]); }}
-								on:dragover|preventDefault on:drop|preventDefault={() => {
-									if (active && sort === 'position' && row.projectId === project && !dragging) drop(project, row.position);
-								}}>
-								<td><div class="flex items-center gap-2"><ChatBubble className="size-3.5 shrink-0" strokeWidth="2" />{row.title}</div>
-									{#if content}<div class="mt-1 pl-6 text-xs text-base-500">{hits.get(row.id)?.fragment ?? ''}</div>{/if}
-								</td>
-								<td>{row.path}</td><td>{new Date(row.createdAt).toLocaleDateString()}</td><td>{new Date(row.updatedAt).toLocaleDateString()}</td>
-							</tr>
+							<CosChatStats title={row.title} stats={row}>
+								{#snippet child({ props })}
+									<tr {...props} aria-selected={selected.has(row.id)} draggable={$link === 'connected'}
+										on:click={(e) => select(e, row.id)} on:dblclick={() => open(row.id)}
+										on:dragstart={() => { dragging = ''; if (!selected.has(row.id)) selected = new Set([row.id]); }}
+										on:dragover|preventDefault on:drop|preventDefault={() => {
+											if (active && sort === 'position' && row.projectId === project && !dragging) drop(project, row.position);
+										}}>
+										<td><div class="flex items-center gap-2"><ChatBubble className="size-3.5 shrink-0" strokeWidth="2" />{row.title}</div>
+											{#if content}<div class="mt-1 pl-6 text-xs text-base-500">{hits.get(row.id)?.fragment ?? ''}</div>{/if}
+										</td>
+										<td>{row.path}</td><td>{new Date(row.createdAt).toLocaleDateString()}</td><td>{new Date(row.updatedAt).toLocaleDateString()}</td>
+									</tr>
+								{/snippet}
+							</CosChatStats>
 						{/each}
 					</tbody>
 				</table>

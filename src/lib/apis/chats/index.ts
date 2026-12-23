@@ -1,6 +1,6 @@
 import { WEBUI_API_BASE_URL } from '$lib/constants';
 import { getTimeRange } from '$lib/utils';
-import { local } from '$lib/cos';
+import { local, type Summary } from '$lib/cos';
 
 const getErrorDetail = (err: any) => {
 	if (Array.isArray(err?.detail)) {
@@ -200,19 +200,11 @@ export const importChats = async (token: string, chats: object[]) => {
 	return res;
 };
 
-type PrivateSummary = {
-	id: string;
-	title: string;
-	updatedAt: string;
-	projectId: string | null;
-	archived: boolean;
-	pinned: boolean;
-};
-
 const privateChats = async (pinned: boolean, project: 'none' | 'all', offset = 0) => {
 	const { items } = await local(`/api/list?pinned=${pinned}&archived=false&project=${project}&offset=${offset}`);
-	return (items as PrivateSummary[]).map(({ updatedAt, ...chat }) => ({
+	return (items as Summary[]).map(({ updatedAt, ...chat }) => ({
 		...chat,
+		stats: chat,
 		updated_at: Date.parse(updatedAt) / 1000,
 		time_range: getTimeRange(Date.parse(updatedAt) / 1000)
 	}));
