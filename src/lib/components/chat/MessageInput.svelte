@@ -53,7 +53,6 @@
 		convertHeicToJpeg,
 		isHeicImage,
 		normalizeImageFile,
-		compressImage,
 		createMessagesList,
 		extractCurlyBraceWords,
 		extractInputVariables,
@@ -855,8 +854,9 @@
 	};
 
 	const screenCaptureHandler = async () => {
+		let mediaStream: MediaStream | null = null;
 		try {
-			const mediaStream = await navigator.mediaDevices.getDisplayMedia({
+			mediaStream = await navigator.mediaDevices.getDisplayMedia({
 				video: { cursor: 'never' },
 				audio: false
 			});
@@ -866,19 +866,21 @@
 			const canvas = document.createElement('canvas');
 			canvas.width = video.videoWidth;
 			canvas.height = video.videoHeight;
-			const context = canvas.getContext('2d');
-			context.drawImage(video, 0, 0, canvas.width, canvas.height);
-			mediaStream.getTracks().forEach((track) => track.stop());
+			canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+			video.srcObject = null;
 
 			window.focus();
 
-			const imageUrl = canvas.toDataURL('image/png');
-			const blob = await (await fetch(imageUrl)).blob();
-			const file = new File([blob], `screen-capture-${Date.now()}.png`, { type: 'image/png' });
-			inputFilesHandler([file]);
-			video.srcObject = null;
+			const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+			if (!blob) throw new Error('The capture gave no picture.');
+			await inputFilesHandler([
+				new File([blob], `screen-capture-${Date.now()}.png`, { type: 'image/png' })
+			]);
 		} catch (error) {
-			console.error('Error capturing screen:', error);
+			if (!mediaStream && (error as Error).name === 'NotAllowedError') return;
+			toast.error(`The screenshot was not attached: ${(error as Error).message}`);
+		} finally {
+			mediaStream?.getTracks().forEach((track) => track.stop());
 		}
 	};
 
@@ -1048,64 +1050,9 @@
 					return;
 				}
 
-				const compressImageHandler = async (imageUrl, settings = {}, config = {}) => {
-					const settingsCompression = settings?.imageCompression ?? false;
-					const configWidth = config?.file?.image_compression?.width ?? null;
-					const configHeight = config?.file?.image_compression?.height ?? null;
-
-					if (!settingsCompression && !configWidth && !configHeight) {
-						return imageUrl;
-					}
-
-					let width = null;
-					let height = null;
-
-					if (settingsCompression) {
-						width = settings?.imageCompressionSize?.width ?? null;
-						height = settings?.imageCompressionSize?.height ?? null;
-					}
-
-					if (configWidth && (width === null || width > configWidth)) {
-						width = configWidth;
-					}
-					if (configHeight && (height === null || height > configHeight)) {
-						height = configHeight;
-					}
-
-					if (width || height) {
-						return await compressImage(imageUrl, width, height);
-					}
-					return imageUrl;
-				};
-
-				const imageFile = isHeicImage(file) ? await convertHeicToJpeg(file) : file;
-				let reader = new FileReader();
-
-				reader.onload = async (event) => {
-					let imageUrl = event.target.result;
-
-					imageUrl = await compressImageHandler(imageUrl, $settings, $config);
-
-					if ($temporary) {
-						files = [
-							...files,
-							{
-								type: 'image',
-								url: imageUrl
-							}
-						];
-					} else {
-						const blob = await (await fetch(imageUrl)).blob();
-						const compressedFile = new File([blob], imageFile.name, { type: imageFile.type });
-
-						uploadFileHandler(compressedFile, false);
-					}
-				};
-
-				reader.readAsDataURL(imageFile);
-			} else {
-				uploadFileHandler(file);
+				if (isHeicImage(file)) file = await convertHeicToJpeg(file);
 			}
+			uploadFileHandler(file);
 		});
 	};
 

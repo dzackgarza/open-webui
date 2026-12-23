@@ -468,7 +468,7 @@
 		}
 	};
 
-	const updateHandler = async ({ name, meta, data }) => {
+	const updateHandler = async ({ name }) => {
 		name = name?.trim();
 		if (!name) {
 			toast.error($i18n.t('Folder name cannot be empty.'));
@@ -480,9 +480,7 @@
 		folders[folderId].name = name;
 
 		const res = await updateFolderById(localStorage.token, folderId, {
-			name,
-			...(meta ? { meta } : {}),
-			...(data ? { data } : {})
+			name
 		}).catch((error) => {
 			toast.error(`${error}`);
 
@@ -493,9 +491,6 @@
 		if (res) {
 			updateFolderDetails(folderId, res);
 			folders[folderId].name = name;
-			if (data) {
-				folders[folderId].data = data;
-			}
 
 			toast.success($i18n.t('Folder updated successfully'));
 
@@ -633,7 +628,7 @@
 		saveAs(blob, `folder-${folders[folderId].name}-export-${Date.now()}.json`);
 	};
 
-	const createSubFolderHandler = async ({ name, meta, data, parent_id }) => {
+	const createSubFolderHandler = async ({ name, parent_id }) => {
 		name = name?.trim();
 		if (!name) {
 			toast.error($i18n.t('Folder name cannot be empty.'));
@@ -642,8 +637,6 @@
 
 		const res = await createNewFolder(localStorage.token, {
 			name,
-			data,
-			meta,
 			parent_id
 		}).catch((error) => {
 			toast.error(`${error}`);
