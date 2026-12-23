@@ -459,13 +459,27 @@
 		{/if}
 	</div>
 {:else if name === 'DisplayAutomation' && result}
-	<a
-		href={safeLinkUrl(url)}
-		target="_blank"
-		rel="noopener noreferrer"
-		class="my-2 block w-fit max-w-full rounded-xl border px-4 py-3 !no-underline {borders.default}"
+	<div
+		data-component="DisplayAutomation"
+		class="mt-3 mb-2 flex min-h-[70px] w-full items-center gap-2.5 rounded-2xl p-3 {surfaces[
+			'surface-tertiary'
+		]}"
 	>
-		<span class="block font-medium">{textOf(result.title) ?? ''}</span>
-		<span class="block text-xs {textColors.secondary}">{textOf(result.schedule_label) ?? ''}</span>
-	</a>
+		<span class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-black text-white">
+			<ComponentIcon name="clock" size="2xl" />
+		</span>
+		<span class="min-w-0 flex-1">
+			<span class="block truncate font-medium">{textOf(result.title) ?? ''}</span>
+			<span class="block truncate text-sm {textColors.secondary}"
+				>{textOf(result.schedule_label) ?? ''}</span
+			>
+		</span>
+		<a
+			href={safeLinkUrl(url)}
+			target="_blank"
+			rel="noopener noreferrer"
+			class="shrink-0 rounded-full border px-3.5 py-1.5 text-sm font-medium !no-underline {borders.default}"
+			>{textOf(result.open_label) ?? ''}</a
+		>
+	</div>
 {/if}
