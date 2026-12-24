@@ -488,13 +488,15 @@ void local('/api/view').then((view: View) => {
 const savingTemporary = new Set<string>();
 export const saveTemporary = async (chat: string): Promise<{ chat: string | null; error: string | null }> => {
 	savingTemporary.add(chat);
+	let saved = false;
 	try {
 		const result = await local('/api/operation', { kind: 'save', id: chat });
-		if (result.state !== 'confirmed') return { chat: result.chat ?? null, error: result.reason ?? 'Save has not made the chat regular yet.' };
+		saved = result.state === 'confirmed';
+		if (!saved) return { chat: result.chat ?? null, error: result.reason ?? 'Save has not made the chat regular yet.' };
 		temporaryChat.set(false);
 		return { chat: result.chat, error: null };
 	} finally {
-		savingTemporary.delete(chat);
+		if (!saved) savingTemporary.delete(chat);
 	}
 };
 
@@ -563,7 +565,7 @@ const toChat = (chat: string, message: string | null, data: { type: string; data
 	);
 const titleOfOpenChat = async () => {
 	const id = get(openChat);
-	if (!id) return;
+	if (!id || savingTemporary.has(id)) return;
 	const { title } = await local(`/api/status?id=${id}`);
 	if (title && title !== get(chatTitle)) toChat(id, null, { type: 'chat:title', data: title });
 };
