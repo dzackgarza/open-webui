@@ -113,7 +113,7 @@
 		await tick();
 
 		if (messageEditTextAreaElement) {
-			const messagesContainer = document.getElementById('messages-container');
+			const messagesContainer = messageEditTextAreaElement.closest('[data-messages-container]');
 			const savedScrollTop = messagesContainer?.scrollTop;
 
 			messageEditTextAreaElement.style.height = '';
@@ -314,7 +314,7 @@
 							class=" bg-transparent outline-hidden focus-visible:outline-none! w-full resize-none text-[0.90625rem]"
 							bind:value={editedContent}
 							on:input={(e) => {
-								const messagesContainer = document.getElementById('messages-container');
+								const messagesContainer = e.currentTarget.closest('[data-messages-container]');
 								const savedScrollTop = messagesContainer?.scrollTop;
 								const savedInnerScroll = editScrollContainer?.scrollTop;
 

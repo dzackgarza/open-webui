@@ -6476,6 +6476,7 @@
 								class:hidden={embeddedCollapsed}
 								class:px-2={embeddedInset}
 								id={messagesContainerId}
+								data-messages-container
 								bind:this={messagesContainerElement}
 								on:scroll={(e) => {
 									if (!messagesContainerElement) return;

@@ -2029,7 +2029,7 @@
 															void cosStop();
 														}
 
-														if (prompt === '' && e.key == 'ArrowUp') {
+														if (prompt === '' && e.key == 'ArrowUp' && !e.ctrlKey && !e.metaKey) {
 															e.preventDefault();
 
 															const userMessageElement = [

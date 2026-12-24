@@ -190,7 +190,7 @@
 	}
 
 	function resizeEl(el: HTMLTextAreaElement) {
-		const c = document.getElementById('messages-container');
+		const c = el.closest<HTMLElement>('[data-messages-container]');
 		const s = c?.scrollTop;
 		el.style.height = '';
 		el.style.height = `${el.scrollHeight}px`;

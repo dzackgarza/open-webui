@@ -335,7 +335,7 @@
 					activityOpen.set(!$activityOpen);
 				} else if (shortcut === Shortcut.GO_TO_START || shortcut === Shortcut.GO_TO_END) {
 					event.preventDefault();
-					const thread = document.getElementById('messages-container');
+					const thread = chatElements('[data-messages-container]').find((el) => el.offsetParent);
 					thread?.scrollTo({ top: shortcut === Shortcut.GO_TO_START ? 0 : thread.scrollHeight });
 				} else if (shortcut === Shortcut.DELETE_CHAT) {
 					console.log('Shortcut triggered: DELETE_CHAT');
