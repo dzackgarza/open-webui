@@ -160,6 +160,7 @@
 			<FolderMenu
 				folderId={folder.id}
 				pinned={folder.pinned === true}
+				linked={!!folder.observed_id}
 				{onNewChat}
 				{onNewNote}
 				onEdit={() => {

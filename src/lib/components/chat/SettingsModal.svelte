@@ -21,6 +21,7 @@
 	import DataControls from './Settings/DataControls.svelte';
 	import ArchivedChats from './Settings/ArchivedChats.svelte';
 	import LocalCopy from './Settings/LocalCopy.svelte';
+	import SharedLinks from './Settings/SharedLinks.svelte';
 	import Search from '../icons/Search.svelte';
 	import ChevronRight from '../icons/ChevronRight.svelte';
 	import DatabaseSettings from '../icons/DatabaseSettings.svelte';
@@ -485,7 +486,9 @@
 				<DataControls {saveSettings} />
 			{:else if selectedTab === 'archived_chats'}
 				<ArchivedChats />
-			{:else if selectedTab === 'cos_shared' || selectedTab === 'cos_cache' || selectedTab === 'cos_sync' || selectedTab === 'cos_log'}
+			{:else if selectedTab === 'cos_shared'}
+				<SharedLinks />
+			{:else if selectedTab === 'cos_cache' || selectedTab === 'cos_sync' || selectedTab === 'cos_log'}
 				<LocalCopy group={selectedTab} />
 			{:else if selectedTab === 'about'}
 				<About />

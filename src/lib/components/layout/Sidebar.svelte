@@ -139,6 +139,7 @@
 	import OrganizeIcon from '$lib/components/icons/Folder.svelte';
 	import CosSyncStatus from './CosSyncStatus.svelte';
 	import SparklesIcon from './Sidebar/icons/Sparkles.svelte';
+	import PhotoIcon from '../icons/Photo.svelte';
 	import PlusIcon from './Sidebar/icons/Plus.svelte';
 	import { activityOpen, chatMarks, keepView, local, savedView } from '$lib/cos';
 
@@ -276,6 +277,12 @@
 	let showFolders = false;
 	let showSharedFolders = false;
 	let showChatsMenu = false;
+	let showExplore = false;
+	const railViews = [
+		['Space', '/space', GridIcon],
+		['Scheduled', '/scheduled', ClockIcon],
+		['Plugins', '/plugins', CubeIcon]
+	] as const;
 	$: chatListMenus = [
 		{
 			label: $i18n.t('Organisation'),
@@ -1262,18 +1269,52 @@
 						</Tooltip>
 					</div>
 
-					<Unavailable variant="icon" label={$i18n.t('Space')}
-						><GridIcon className="size-4" strokeWidth="1.5" /></Unavailable
-					>
-					<Unavailable variant="icon" label={$i18n.t('Scheduled')}
-						><ClockIcon className="size-4" strokeWidth="1.5" /></Unavailable
-					>
-					<Unavailable variant="icon" label={$i18n.t('Plugins')}
-						><CubeIcon className="size-4" strokeWidth="1.5" /></Unavailable
-					>
-					<Unavailable variant="icon" label={$i18n.t('Explore')}
-						><SparklesIcon className="size-4" strokeWidth="1.5" /></Unavailable
-					>
+					{#each railViews as [name, href, icon] (href)}
+						<Tooltip content={$i18n.t(name)} placement="right">
+							<a
+								class="group flex size-8 cursor-pointer items-center justify-center transition"
+								{href}
+								draggable="false"
+								aria-label={$i18n.t(name)}
+								on:click={(event) => {
+									event.stopPropagation();
+									event.preventDefault();
+									goto(href);
+								}}
+							>
+								<div
+									class="flex size-[calc(30px*var(--app-text-scale,1))] items-center justify-center rounded-lg transition group-hover:bg-base-100 dark:group-hover:bg-base-900"
+								>
+									<svelte:component this={icon} className="size-4" strokeWidth="1.5" />
+								</div>
+							</a>
+						</Tooltip>
+					{/each}
+					<Dropdown closeOnSelect bind:show={showExplore}>
+						<Tooltip content={$i18n.t('Explore')} placement="right">
+							<button
+								type="button"
+								class="group flex size-8 cursor-pointer items-center justify-center transition"
+								aria-label={$i18n.t('Explore')}
+								on:click={(event) => {
+									event.stopPropagation();
+									showExplore = !showExplore;
+								}}
+							>
+								<div
+									class="flex size-[calc(30px*var(--app-text-scale,1))] items-center justify-center rounded-lg transition group-hover:bg-base-100 dark:group-hover:bg-base-900"
+								>
+									<SparklesIcon className="size-4" strokeWidth="1.5" />
+								</div>
+							</button>
+						</Tooltip>
+						<DropdownMenu slot="content" className="w-44">
+							<button type="button" on:click={() => goto('/images')}>
+								<PhotoIcon className="size-3.5" />
+								<span class="flex-1 text-left">{$i18n.t('Images')}</span>
+							</button>
+						</DropdownMenu>
+					</Dropdown>
 					<Unavailable variant="icon" label={$i18n.t('Sites')}
 						><GlobeAltIcon className="size-4" strokeWidth="1.5" /></Unavailable
 					>

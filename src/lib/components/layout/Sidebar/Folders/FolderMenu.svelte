@@ -14,7 +14,7 @@
 	import TrashIcon from '../icons/Trash.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Unavailable from '../Unavailable.svelte';
-	import { changePin } from '$lib/cos';
+	import { changePin, later } from '$lib/cos';
 
 	export let align: 'start' | 'end' = 'start';
 	export let onEdit: (() => void) | null = null;
@@ -27,8 +27,11 @@
 	export let onShare: (() => void) | null = null;
 	export let folderId: string | null = null;
 	export let pinned = false;
+	export let linked: boolean;
 
 	export let show = false;
+
+	$: reason = linked ? later : $i18n.t('Not a ChatGPT project');
 </script>
 
 <Dropdown
@@ -80,7 +83,7 @@
 			<Unavailable label={$i18n.t('New chat in this project')}
 				><EditPencil className="size-3.5" /></Unavailable
 			>
-			<Unavailable label={$i18n.t('Project settings')}
+			<Unavailable label={$i18n.t('Project settings')} {reason}
 				><SettingsIcon className="size-3.5" /></Unavailable
 			>
 			{#if folderId}
@@ -96,7 +99,9 @@
 			{:else}
 				<Unavailable label={$i18n.t('Pin project')}><PinIcon className="size-3.5" /></Unavailable>
 			{/if}
-			<Unavailable label={$i18n.t('Share project')}><ShareIcon className="size-3.5" /></Unavailable>
+			<Unavailable label={$i18n.t('Share project')} {reason}
+				><ShareIcon className="size-3.5" /></Unavailable
+			>
 			<Unavailable label={$i18n.t('Rename project')}
 				><EditPencil className="size-3.5" /></Unavailable
 			>
@@ -113,7 +118,9 @@
 					<span>{$i18n.t('Delete project')}</span>
 				</button>
 			{:else}
-				<Unavailable label={$i18n.t('Delete project')}><TrashIcon className="size-3.5" /></Unavailable>
+				<Unavailable label={$i18n.t('Delete project')}
+					><TrashIcon className="size-3.5" /></Unavailable
+				>
 			{/if}
 		</DropdownMenu>
 	</div>

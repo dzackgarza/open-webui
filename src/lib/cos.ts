@@ -59,6 +59,37 @@ const projectRow = (project: Project) => ({
 });
 const organize = async (action: object) =>
 	((await local('/api/organize', action)).items as Project[]).map(projectRow);
+export type AccountItems = {
+	links: { id: string; title: string; chat: string; createdAt: string };
+	images: { id: string; title: string; chat: string; stored: boolean };
+	files: {
+		id: string;
+		name: string;
+		size: number | null;
+		chat: string | null;
+		updatedAt: string | null;
+	};
+	plugins: {
+		id: string;
+		name: string;
+		description: string;
+		developer: string;
+		enabled: boolean;
+	};
+	tasks: { id: string; title: string; schedule: string; chat: string };
+	models: {
+		id: string;
+		name: string;
+		powers: { power: Power; model: string; effort: string | null }[];
+	};
+};
+export type AccountPage<Name extends keyof AccountItems> = {
+	items: AccountItems[Name][] | null;
+	cursor: string | null;
+	at: string | null;
+	error: string | null;
+	usage?: { usedBytes: number; allowedBytes: number };
+};
 export type ShownFile = {
 	id?: string;
 	name: string;
@@ -290,11 +321,14 @@ export const powers = [
 ] as const;
 export type Power = (typeof powers)[number][0];
 export const power = writable<Power | null>(null);
+export const version = writable<string | null>(null);
+export const models = writable<AccountPage<'models'> | null>(null);
 export const temporaryPersonalization = writable<'personalized' | 'unpersonalized'>('personalized');
 type View = {
 	theme: 'system' | 'light' | 'dark';
 	ctrlEnterToSend: boolean;
 	power: Power | null;
+	version: string | null;
 	unread: { id: string; at: number }[];
 	pins: { kind: 'chat' | 'project'; id: string; at: number }[];
 	sidebar: boolean;
@@ -306,6 +340,16 @@ export const keepView = async (value: Partial<View>) => (await local('/api/view'
 export const choosePower = (value: Power) => {
 	power.set(value);
 	void keepView({ power: value });
+};
+export const chooseVersion = ({ id, powers: presets }: AccountItems['models']) => {
+	const chosen = id === 'latest' ? null : id;
+	const current = get(power);
+	let next = current;
+	if (current && !presets.some((preset) => preset.power === current)) next = presets.at(-1)!.power;
+	if (!current && chosen) next = presets[0].power;
+	power.set(next);
+	version.set(chosen);
+	void keepView({ power: next, version: chosen });
 };
 let seen = 0;
 const learn = (item: Partial<Send> & { operation: string }, mine = false) =>
@@ -379,7 +423,8 @@ const start = async (
 			kind: item.kind,
 			operation,
 			conversationId: item.chat,
-			power: get(power)
+			power: get(power),
+			version: get(version)
 		});
 		sends.update((all) => ({
 			...all,
@@ -499,6 +544,7 @@ const notify = async (id: string, temporary: boolean) => {
 void savedView.then((view) => {
 	if (view.theme !== localStorage.theme) setTheme(view.theme);
 	power.set(view.power);
+	version.set(view.version);
 	unread.set(
 		new Map(view.unread.filter(({ id }) => id !== get(openChat)).map(({ id, at }) => [id, at]))
 	);
@@ -510,6 +556,8 @@ void savedView.then((view) => {
 		}
 	});
 });
+
+void local('/api/account?list=models').then((page) => models.set(page));
 
 const savingTemporary = new Set<string>();
 export const saveTemporary = async (

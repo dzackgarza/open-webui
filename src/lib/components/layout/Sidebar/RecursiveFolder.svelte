@@ -828,6 +828,7 @@
 									bind:show={menuOpen}
 									{folderId}
 									pinned={folders[folderId].pinned === true}
+									linked={!!folders[folderId].observed_id}
 									onEdit={renameHandler}
 									onDelete={() => (showDeleteConfirm = true)}
 									onCreateSubFolder={() => {

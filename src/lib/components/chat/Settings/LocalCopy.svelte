@@ -2,14 +2,12 @@
 	import { onDestroy } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { chatId } from '$lib/stores';
-	import { freshness, later, local } from '$lib/cos';
+	import { freshness, local } from '$lib/cos';
 	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
-	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import UserSettingRow from './UserSettingRow.svelte';
 	import UserSettingSection from './UserSettingSection.svelte';
 
 	export let group:
-		| 'cos_shared'
 		| 'cos_cache'
 		| 'cos_sync'
 		| 'cos_log';
@@ -46,7 +44,6 @@
 
 	const scopes: Scope[] = ['chat', 'all chats', 'activity log'];
 	const titles = {
-		cos_shared: 'Shared links',
 		cos_cache: 'Cache',
 		cos_sync: 'Synchronize',
 		cos_log: 'Activity log'
@@ -197,15 +194,7 @@
 			<p class="mb-3 text-xs text-red-600 dark:text-red-400" role="alert">{failure}</p>
 		{/if}
 
-		{#if group === 'cos_shared'}
-			<UserSettingSection first>
-				<UserSettingRow label="Shared links">
-					<Tooltip content={later} className="flex cursor-not-allowed">
-						<button type="button" class="pointer-events-none {button}" disabled>Manage</button>
-					</Tooltip>
-				</UserSettingRow>
-			</UserSettingSection>
-		{:else if group === 'cos_cache'}
+		{#if group === 'cos_cache'}
 			<UserSettingSection first title="Cached chats by state, read at {at(readAt)}; size {account ? `${Math.round(account.cacheBytes / 1048576)} MB` : 'not read'}">
 				{#each account?.chats ?? [] as { state, n } (state)}
 					<UserSettingRow label={state}>
