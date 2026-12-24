@@ -672,7 +672,10 @@ export const storedDraft = async (chat: string | null) => {
 
 export const activityOpen = writable(false);
 export const freshness = writable<
-	Record<string, { state: string; readAt: string | null; serverRunning: boolean }>
+	Record<
+		string,
+		{ state: string; readAt: string | null; serverRunning: boolean; gpt: string | null }
+	>
 >({});
 const waiting = new Map<string, (state: string) => void>();
 const toChat = (chat: string, message: string | null, data: { type: string; data: unknown }) =>
@@ -694,6 +697,11 @@ events.onmessage = ({ data }) => {
 		waiting.get(event.id)?.(event.state);
 		window.dispatchEvent(new CustomEvent('cos-chat', { detail: event }));
 	}
+	if (event.kind === 'gpt' && event.id in get(freshness))
+		freshness.update((known) => ({
+			...known,
+			[event.id]: { ...known[event.id], gpt: event.name }
+		}));
 	if (event.kind === 'snapshot') {
 		void readUpstream();
 		void readSends(null);
@@ -759,7 +767,8 @@ const stored = async (id: string) => {
 		[id]: {
 			state: value.state,
 			readAt: (ended ? value.stateAt : value.readAt) ?? null,
-			serverRunning: value.serverRunning === true
+			serverRunning: value.serverRunning === true,
+			gpt: value.gpt?.name ?? null
 		}
 	}));
 	if (!value.messages) throw new Error(refusal[value.state]);

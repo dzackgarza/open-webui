@@ -44,6 +44,9 @@
 		class="flex w-full min-w-0 items-center gap-2 bg-base-0 px-3 py-0.5 text-xs text-base-500 dark:bg-base-900 dark:text-base-400"
 		role="status"
 	>
+		{#if record.gpt}
+			<span class="shrink-0 text-base-700 dark:text-base-200">{record.gpt}</span>
+		{/if}
 		<span
 			class="min-w-0 truncate"
 			title={record.readAt ? new Date(record.readAt).toLocaleString() : ''}
