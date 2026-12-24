@@ -48,9 +48,11 @@ const chatListViewStore = writable<ChatListView>({
 	sort: 'updated',
 	filter: 'all'
 });
-const restored = savedView.then(({ organisation }) =>
-	chatListViewStore.update((view) => ({ ...view, organisation }))
-);
+let restored: Promise<void> | undefined;
+const restoreChatListView = async () => {
+	const { organisation } = await savedView;
+	chatListViewStore.update((view) => ({ ...view, organisation }));
+};
 export const chatListView = readonly(chatListViewStore);
 
 export const setChatListView = async (token: string, patch: Partial<ChatListView>) => {
@@ -82,7 +84,7 @@ export const refreshChatList = async (
 	const generation = ++requestGeneration;
 	paginationReady = false;
 	loadingNextPage = false;
-	await restored;
+	await (restored ??= restoreChatListView());
 
 	const [nextChats, nextPinnedChats] = await Promise.all([
 		getChatList(token, 1, false, false, get(chatListViewStore)) as Promise<ChatListItem[]>,
