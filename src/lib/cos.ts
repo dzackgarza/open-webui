@@ -493,7 +493,8 @@ export const send = (
 };
 export const retryOf = (failed: Send | undefined) =>
 	failed &&
-	failed.state === 'refused' &&
+	failed.state !== 'notSent' &&
+	withRetry.includes(failed.state) &&
 	failed.kind !== 'regenerate' &&
 	failed.chat &&
 	failed.message
