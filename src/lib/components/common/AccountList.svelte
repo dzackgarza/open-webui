@@ -6,6 +6,10 @@
 
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
 
+	interface $$Slots {
+		default: { items: AccountItems[Name][]; usage: AccountPage<Name>['usage'] };
+	}
+
 	export let list: Name;
 	export let filter: string | null = null;
 	export let empty: string;

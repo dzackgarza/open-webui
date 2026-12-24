@@ -8,7 +8,7 @@
 	import Unavailable from '$lib/components/layout/Sidebar/Unavailable.svelte';
 	import { choosePower, chooseVersion, models, power, powers, version } from '$lib/cos';
 
-	const i18n = getContext('i18n');
+	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
 
 	export let triggerClassName = '';
 
