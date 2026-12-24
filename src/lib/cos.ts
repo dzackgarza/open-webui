@@ -203,10 +203,15 @@ export type Attachment = {
 	mime: string;
 	size: number;
 };
-export const upload = (file: File, progress: (fraction: number) => void) =>
+export const upload = (
+	file: File,
+	progress: (fraction: number) => void,
+	project: string | null = null
+) =>
 	new Promise<Attachment>((resolve, reject) => {
 		const xhr = new XMLHttpRequest();
-		xhr.open('POST', `/api/upload?name=${encodeURIComponent(file.name)}`);
+		const query = new URLSearchParams({ name: file.name, ...(project && { project }) });
+		xhr.open('POST', `/api/upload?${query}`);
 		xhr.setRequestHeader('x-cos-chat', nonce);
 		xhr.setRequestHeader('Content-Type', file.type);
 		xhr.upload.onprogress = (event) => progress(event.loaded / event.total);
@@ -218,6 +223,31 @@ export const upload = (file: File, progress: (fraction: number) => void) =>
 		xhr.onerror = () => reject(new Error('The local service did not answer.'));
 		xhr.send(file);
 	});
+
+export type ProjectSettings = {
+	name: string | null;
+	instructions: string | null;
+	emoji: string | null;
+	theme: string | null;
+	memoryScope: string | null;
+	files: { id: string; name: string; mimeType: string; size: number }[] | null;
+	at: string | null;
+	error: string | null;
+};
+export const openedProject = writable<string | null>(null);
+export const changeProject = async (action: {
+	kind: string;
+	id: string;
+	[field: string]: unknown;
+}) => {
+	const { state, reason } = await local('/api/operation', action);
+	if (state !== 'confirmed') throw new Error(reason);
+};
+export const addProjectFile = async (id: string, file: File) => {
+	const { id: stored, name, mime, size } = await upload(file, () => {}, id);
+	const lastModified = file.lastModified;
+	await changeProject({ kind: 'projectFileAdd', id, file: stored, name, mime, size, lastModified });
+};
 
 export const later = 'Not available yet';
 export const atRest = ['notSent', 'refused', 'recoveryEnded', 'unknownAnswer', 'terminalConfirmed'];

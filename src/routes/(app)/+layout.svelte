@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { toast } from 'svelte-sonner';
-	import { activityOpen, local, mutationReason, unchanged } from '$lib/cos';
+	import { activityOpen, local, mutationReason, openedProject, unchanged } from '$lib/cos';
+	import ProjectSettings from '$lib/components/layout/Sidebar/Folders/ProjectSettings.svelte';
 	import { onMount, tick, getContext, setContext } from 'svelte';
 	import type { AppLayoutContext } from '$lib/types';
 
@@ -484,6 +485,9 @@
 	{/await}
 {/if}
 <ChangelogModal bind:show={$showChangelog} />
+{#if $openedProject}
+	<ProjectSettings id={$openedProject} />
+{/if}
 
 {#if WEBUI_BUILD_CHANNEL === 'main' && version && compareVersion(version.latest, version.current) && ($settings?.showUpdateToast ?? true)}
 	<div class=" absolute bottom-8 right-8 z-50" in:fade={{ duration: 100 }}>

@@ -14,7 +14,7 @@
 	import TrashIcon from '../icons/Trash.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Unavailable from '../Unavailable.svelte';
-	import { changePin, later } from '$lib/cos';
+	import { changePin, later, openedProject } from '$lib/cos';
 
 	export let align: 'start' | 'end' = 'start';
 	export let onEdit: (() => void) | null = null;
@@ -83,9 +83,21 @@
 			<Unavailable label={$i18n.t('New chat in this project')}
 				><EditPencil className="size-3.5" /></Unavailable
 			>
-			<Unavailable label={$i18n.t('Project settings')} {reason}
-				><SettingsIcon className="size-3.5" /></Unavailable
-			>
+			{#if linked && folderId}
+				<button
+					type="button"
+					role="menuitem"
+					class="flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-[0.8125rem] select-none cursor-pointer hover:bg-base-100 dark:hover:bg-base-900"
+					on:click={() => openedProject.set(folderId)}
+				>
+					<SettingsIcon className="size-3.5" />
+					<span>{$i18n.t('Project settings')}</span>
+				</button>
+			{:else}
+				<Unavailable label={$i18n.t('Project settings')} {reason}
+					><SettingsIcon className="size-3.5" /></Unavailable
+				>
+			{/if}
 			{#if folderId}
 				<button
 					type="button"
