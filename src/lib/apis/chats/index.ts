@@ -201,7 +201,7 @@ export const importChats = async (token: string, chats: object[]) => {
 };
 
 const privateChats = async (pinned: boolean, project: 'none' | 'all', offset = 0) => {
-	const { items } = await local(`/api/list?pinned=${pinned}&archived=false&project=${project}&offset=${offset}`);
+	const { items } = await local(`/api/list?pinned=${pinned}&archived=false${project === 'none' ? '&project=none' : ''}&offset=${offset}`);
 	return (items as Summary[]).map(({ updatedAt, ...chat }) => ({
 		...chat,
 		stats: chat,
