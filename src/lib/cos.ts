@@ -58,6 +58,13 @@ const projectRow = (project: Project) => ({
 });
 const organize = async (action: object) =>
 	((await local('/api/organize', action)).items as Project[]).map(projectRow);
+export type ShownFile = {
+	id?: string;
+	name: string;
+	mimeType: string | null;
+	size?: number | null;
+	stored?: boolean;
+};
 type Step =
 	| { kind: 'reasoning'; id: string; text: string; seconds: number | null }
 	| { kind: 'call'; id: string; name: string; arguments: string }
@@ -68,6 +75,7 @@ type Step =
 			name: string | null;
 			text: string;
 			error: boolean;
+			attachments?: ShownFile[];
 	  }
 	| { kind: 'unknown'; id: string; contentType: string; text: string };
 type Message = {
@@ -76,7 +84,7 @@ type Message = {
 	role: string;
 	text: string;
 	model: string | null;
-	attachments: { name: string; mimeType: string | null }[];
+	attachments: ShownFile[];
 	steps: Step[];
 	sources: {
 		stored: boolean;
@@ -89,7 +97,13 @@ type Message = {
 	afterGap: boolean;
 	finish: string | null;
 };
-type Body = { id: string; title: string | null; currentId: string | null; messages: Message[]; temporary: boolean };
+type Body = {
+	id: string;
+	title: string | null;
+	currentId: string | null;
+	messages: Message[];
+	temporary: boolean;
+};
 type Upstream = {
 	connection: string;
 	session: string;
@@ -139,6 +153,15 @@ export const local = async (path: string, body?: object) => {
 	const value = await res.json();
 	if (!res.ok) throw new Error(value.error);
 	return value;
+};
+
+export const storeAttachment = (id: string) => local('/api/attachment', { id });
+export const readAttachment = async (id: string) => {
+	const response = await request(`/api/attachment?id=${encodeURIComponent(id)}`, {
+		headers: { 'x-cos-chat': nonce }
+	});
+	if (!response.ok) throw new Error((await response.json()).error);
+	return response.blob();
 };
 
 export type Attachment = {
@@ -248,9 +271,7 @@ export const syncStatus = derived([upstream, clock], ([$upstream, now]) => {
 	return { warning, text, title };
 });
 export const mutationReason = derived(banner, ($banner) =>
-	$banner && $banner.name !== 'Sending blocked'
-		? `${$banner.name}: ${$banner.text}`
-		: null
+	$banner && $banner.name !== 'Sending blocked' ? `${$banner.name}: ${$banner.text}` : null
 );
 export const blocked = derived(banner, ($banner) =>
 	$banner && $banner.name !== 'Rate-limited' ? `${$banner.name}: ${$banner.text}` : null
@@ -486,13 +507,19 @@ void local('/api/view').then((view: View) => {
 });
 
 const savingTemporary = new Set<string>();
-export const saveTemporary = async (chat: string): Promise<{ chat: string | null; error: string | null }> => {
+export const saveTemporary = async (
+	chat: string
+): Promise<{ chat: string | null; error: string | null }> => {
 	savingTemporary.add(chat);
 	let saved = false;
 	try {
 		const result = await local('/api/operation', { kind: 'save', id: chat });
 		saved = result.state === 'confirmed';
-		if (!saved) return { chat: result.chat ?? null, error: result.reason ?? 'Save has not made the chat regular yet.' };
+		if (!saved)
+			return {
+				chat: result.chat ?? null,
+				error: result.reason ?? 'Save has not made the chat regular yet.'
+			};
 		temporaryChat.set(false);
 		return { chat: result.chat, error: null };
 	} finally {
@@ -677,12 +704,13 @@ const operation = async (action: {
 	} else {
 		pending(action.id, true);
 	}
-	const result = action.kind === 'pin' || action.kind === 'unpin'
-		? { state: 'confirmed' }
-		: await local('/api/operation', action).catch((error: Error) => {
-		pending(action.id, false);
-		throw error;
-	});
+	const result =
+		action.kind === 'pin' || action.kind === 'unpin'
+			? { state: 'confirmed' }
+			: await local('/api/operation', action).catch((error: Error) => {
+					pending(action.id, false);
+					throw error;
+				});
 	pending(action.id, result.state === 'accepted');
 	if (result.state === 'refused') throw new Refused(unchanged(result.reason));
 	if (action.kind === 'delete') return true;
@@ -733,6 +761,7 @@ export const runComponent = async (message: string, handler: string) => {
 		data: { content: text, sources: sourceRows(message, sources) }
 	});
 };
+const shownFile = (file: ShownFile) => ({ type: 'attachment', ...file });
 const output = ({ id, text, steps: all }: Message) => {
 	const steps: Step[] = all.filter((step) => step.kind !== 'unknown');
 	const results = new Map(
@@ -768,7 +797,8 @@ const output = ({ id, text, steps: all }: Message) => {
 								type: 'function_call_output',
 								id: result.id,
 								call_id: call?.id ?? step.id,
-								output: [{ type: 'output_text', text: result.text }]
+								output: [{ type: 'output_text', text: result.text }],
+								...(result.attachments?.length ? { files: result.attachments.map(shownFile) } : {})
 							}
 						]
 					: [])
@@ -808,15 +838,7 @@ const chat = ({ id, title, currentId, messages, temporary }: Body) => ({
 						...(message.steps.some((step) => step.kind !== 'unknown')
 							? { output: output(message) }
 							: {}),
-						...(message.attachments.length
-							? {
-									files: message.attachments.map((file) => ({
-										type: file.mimeType ?? 'file',
-										name: file.name,
-										item: { type: 'attachment', name: file.name }
-									}))
-								}
-							: {})
+						...(message.attachments.length ? { files: message.attachments.map(shownFile) } : {})
 					}
 				])
 			)
@@ -949,7 +971,12 @@ const routes: [string, RegExp, Answer][] = [
 					: projects
 							.filter((project: Project) => project.name.toLowerCase().includes(text.toLowerCase()))
 							.map((project: Project) => ({
-								...result({ id: project.id, kind: 'project', title: project.name, context: 'Project' }),
+								...result({
+									id: project.id,
+									kind: 'project',
+									title: project.name,
+									context: 'Project'
+								}),
 								projectStats: project.stats
 							})))
 			];
@@ -991,10 +1018,22 @@ const routes: [string, RegExp, Answer][] = [
 		/^\/api\/v1\/folders\/$/,
 		async (_query, _id, body) => {
 			const input = JSON.parse(body);
-			const before = new Set((await local('/api/projects')).items.map((project: Project) => project.id));
-			const projects = await organize({ kind: 'project.new', name: input.name, parent: input.parent_id ?? null });
+			const before = new Set(
+				(await local('/api/projects')).items.map((project: Project) => project.id)
+			);
+			const projects = await organize({
+				kind: 'project.new',
+				name: input.name,
+				parent: input.parent_id ?? null
+			});
 			const created = projects.find((project) => !before.has(project.id));
-			return created ?? projects.find((project) => project.name === input.name && project.parent_id === (input.parent_id ?? null));
+			return (
+				created ??
+				projects.find(
+					(project) =>
+						project.name === input.name && project.parent_id === (input.parent_id ?? null)
+				)
+			);
 		}
 	],
 	[
@@ -1002,7 +1041,9 @@ const routes: [string, RegExp, Answer][] = [
 		/^\/api\/v1\/folders\/([^/]+)\/update$/,
 		async (_query, id, body) => {
 			const input = JSON.parse(body);
-			return (await organize({ kind: 'project.rename', id, name: input.name })).find((project) => project.id === id);
+			return (await organize({ kind: 'project.rename', id, name: input.name })).find(
+				(project) => project.id === id
+			);
 		}
 	],
 	[
@@ -1010,8 +1051,12 @@ const routes: [string, RegExp, Answer][] = [
 		/^\/api\/v1\/folders\/([^/]+)\/update\/parent$/,
 		async (_query, id, body) => {
 			const parent = JSON.parse(body).parent_id ?? null;
-			const siblings = (await local('/api/projects')).items.filter((project: Project) => project.parent === parent && project.id !== id);
-			return (await organize({ kind: 'project.move', id, parent, position: siblings.length })).find((project) => project.id === id);
+			const siblings = (await local('/api/projects')).items.filter(
+				(project: Project) => project.parent === parent && project.id !== id
+			);
+			return (await organize({ kind: 'project.move', id, parent, position: siblings.length })).find(
+				(project) => project.id === id
+			);
 		}
 	],
 	[

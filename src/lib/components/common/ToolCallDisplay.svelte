@@ -17,6 +17,7 @@
 	import CheckCircle from '../icons/CheckCircle.svelte';
 	import XMark from '../icons/XMark.svelte';
 	import Image from './Image.svelte';
+	import StoredFile from './StoredFile.svelte';
 	import FullHeightIframe from './FullHeightIframe.svelte';
 	import DiffBlock from '$lib/components/chat/Messages/DiffBlock.svelte';
 	import {
@@ -523,6 +524,8 @@
 					{#if file.startsWith('data:image/')}
 						<Image id={`${componentId}-tool-call-result-${idx}`} src={file} alt="Image" />
 					{/if}
+				{:else if file?.type === 'attachment'}
+					<StoredFile {file} />
 				{:else if typeof file === 'object'}
 					{#if (file.type === 'image' || (file?.content_type ?? '').startsWith('image/')) && file.url}
 						<Image id={`${componentId}-tool-call-result-${idx}`} src={file.url} alt="Image" />

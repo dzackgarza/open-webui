@@ -28,6 +28,7 @@
 	import CosVersions from './CosVersions.svelte';
 	import ClockRotateRight from '$lib/components/icons/ClockRotateRight.svelte';
 	import FileItem from '$lib/components/common/FileItem.svelte';
+	import StoredFile from '$lib/components/common/StoredFile.svelte';
 	import Markdown from './Markdown.svelte';
 	import Image from '$lib/components/common/Image.svelte';
 	import DeleteConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
@@ -214,7 +215,9 @@
 									? file.url
 									: `${WEBUI_API_BASE_URL}/files/${file.url}${file?.content_type ? '/content' : ''}`}
 							<div class={chatBubble ? (isOwn ? 'self-end' : 'self-start') : ''}>
-								{#if file.type === 'image' || isRasterImageContentType(file?.content_type)}
+								{#if file.type === 'attachment'}
+									<StoredFile {file} />
+								{:else if file.type === 'image' || isRasterImageContentType(file?.content_type)}
 									<Image src={fileUrl} imageClassName=" max-h-96 rounded-lg" />
 								{:else}
 									<FileItem
