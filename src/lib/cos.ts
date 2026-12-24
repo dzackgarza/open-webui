@@ -10,6 +10,7 @@ export type Summary = {
 	createdAt: string;
 	position: number | null;
 	pinned: boolean;
+	pinAt: number | null;
 	projectId: string | null;
 	archived: boolean;
 	state: string;
@@ -736,9 +737,18 @@ const operation = async (action: {
 
 export const selectVersion = (id: string, node: string) => operation({ kind: 'select', id, node });
 const row = (stats: Summary) => {
-	const { id, title, updatedAt, fragment } = stats;
+	const { id, title, updatedAt, pinAt, fragment } = stats;
 	const at = Date.parse(updatedAt) / 1000;
-	return { id, title, updated_at: at, created_at: at, last_read_at: at, snippet: fragment, stats };
+	return {
+		id,
+		title,
+		updated_at: at,
+		created_at: at,
+		last_read_at: at,
+		pinned_at: pinAt,
+		snippet: fragment,
+		stats
+	};
 };
 const list = async (path: string, page: string | null) =>
 	(await local(`${path}&offset=${(Number(page ?? 1) - 1) * 100}`)).items.map(row);
@@ -1020,7 +1030,16 @@ const routes: [string, RegExp, Answer][] = [
 	[
 		'GET',
 		/^\/api\/v1\/folders\/$/,
-		async () => (await local('/api/projects')).items.map(projectRow)
+		async () => {
+			const [{ items }, { pins }] = (await Promise.all([
+				local('/api/projects'),
+				local('/api/view')
+			])) as [{ items: Project[] }, View];
+			return items.map((project) => ({
+				...projectRow(project),
+				pinned_at: pins.find((pin) => pin.kind === 'project' && pin.id === project.id)?.at
+			}));
+		}
 	],
 	[
 		'POST',

@@ -454,12 +454,10 @@
 	let showDeleteConfirm = false;
 
 	const deleteHandler = async () => {
-		const res = await deleteFolderById(localStorage.token, folderId, false).catch(
-			(error) => {
-				toast.error(`${error}`);
-				return null;
-			}
-		);
+		const res = await deleteFolderById(localStorage.token, folderId, false).catch((error) => {
+			toast.error(`${error}`);
+			return null;
+		});
 
 		if (res) {
 			removeFolderState(folderId);
@@ -658,7 +656,6 @@
 	}}
 >
 	<div class=" text-sm text-base-700 dark:text-base-300 flex-1 line-clamp-3 mb-2">
-
 		{$i18n.t(`Are you sure you want to delete "{{NAME}}"?`, {
 			NAME: folders[folderId].name
 		})}
@@ -858,7 +855,9 @@
 				>
 					{#if folders[folderId]?.childrenIds}
 						{@const children = sortFolders(
-							folders[folderId].childrenIds.map((id) => folders[id]),
+							folders[folderId].childrenIds
+								.map((id) => folders[id])
+								.filter((child) => !child.pinned),
 							$settings?.folderOrder?.[folderId]
 						)}
 

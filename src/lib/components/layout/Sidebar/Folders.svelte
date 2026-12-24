@@ -17,6 +17,7 @@
 
 	export let folders: Record<string, any> = {};
 	export let shiftKey = false;
+	export let pinnedId: string | null = null;
 
 	export let onDelete = () => {};
 	export let onFolderUnreadCounts = () => {};
@@ -27,6 +28,7 @@
 	$: {
 		const rootFolders = Object.values(folders).filter((f) => {
 			if (!f.name) return false;
+			if (pinnedId || f.pinned) return f.id === pinnedId;
 			// Root folder: no parent, or shared folder whose parent isn't in our folders
 			if (f.shared) {
 				return !f.parent_id || !folders[f.parent_id];

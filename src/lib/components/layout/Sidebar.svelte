@@ -369,6 +369,13 @@
 
 	$: initSelectedFolderChats($selectedFolder as SelectedSidebarFolder);
 
+	$: pinnedRows = [
+		...$pinnedChats.map((chat) => ({ chat, project: null, at: chat.pinned_at ?? 0 })),
+		...Object.values(folders)
+			.filter((folder) => folder.pinned && folder.name)
+			.map((project) => ({ chat: null, project, at: project.pinned_at ?? 0 }))
+	].sort((a, b) => b.at - a.at);
+
 	const initFolders = async () => {
 		if ($config?.features?.enable_folders === false) {
 			return;
@@ -1012,6 +1019,37 @@
 	const isWindows = /Windows/i.test(navigator.userAgent);
 </script>
 
+{#snippet projectRows(pinnedId: string | null)}
+	<Folders
+		bind:folderRegistry
+		{folders}
+		{pinnedId}
+		{shiftKey}
+		onFolderUnreadCounts={applyFolderUnreadCounts}
+		onDelete={(folderId) => {
+			for (const childId of Object.keys(folders)) {
+				let parentId = childId;
+				while (parentId && parentId !== folderId) parentId = folders[parentId]?.parent_id;
+				if (parentId) removeFolderState(childId);
+			}
+			let id = $selectedFolder?.id;
+			while (id && id !== folderId) id = folders[id]?.parent_id;
+			if (id) selectedFolder.set(null);
+			initChatList();
+		}}
+		on:update={() => {
+			initChatList();
+		}}
+		on:import={(e) => {
+			const { folderId, items } = e.detail;
+			importChatHandler(items, false, folderId);
+		}}
+		on:change={async () => {
+			initChatList();
+		}}
+	/>
+{/snippet}
+
 <ConfirmDialog
 	bind:show={showDeleteSelectedConfirm}
 	title={$i18n.t('Delete {{count}} chats?', { count: deleteSelectedIds.length })}
@@ -1556,34 +1594,7 @@
 									><PlusIcon className="size-3.5" /></Unavailable
 								>
 							</svelte:fragment>
-							<Folders
-								bind:folderRegistry
-								{folders}
-								{shiftKey}
-								onFolderUnreadCounts={applyFolderUnreadCounts}
-								onDelete={(folderId) => {
-									for (const childId of Object.keys(folders)) {
-										let parentId = childId;
-										while (parentId && parentId !== folderId)
-											parentId = folders[parentId]?.parent_id;
-										if (parentId) removeFolderState(childId);
-									}
-									let id = $selectedFolder?.id;
-									while (id && id !== folderId) id = folders[id]?.parent_id;
-									if (id) selectedFolder.set(null);
-									initChatList();
-								}}
-								on:update={() => {
-									initChatList();
-								}}
-								on:import={(e) => {
-									const { folderId, items } = e.detail;
-									importChatHandler(items, false, folderId);
-								}}
-								on:change={async () => {
-									initChatList();
-								}}
-							/>
+							{@render projectRows(null)}
 						</SidebarSection>
 					{/if}
 
@@ -1740,7 +1751,7 @@
 							</Dropdown>
 						</svelte:fragment>
 
-						{#if $pinnedChats.length > 0}
+						{#if pinnedRows.length > 0}
 							<div class="mb-1">
 								<div class="flex flex-col space-y-1 rounded-xl">
 									<Folder
@@ -1810,36 +1821,40 @@
 											class="ml-3 pl-1 mt-[0.0625rem] flex flex-col overflow-y-auto scrollbar-hidden border-s border-base-100 dark:border-base-900 text-base-700 dark:text-base-300"
 											role="list"
 										>
-											{#each $pinnedChats as chat, idx (`pinned-chat-${chat?.id ?? idx}`)}
-												<div role="listitem">
-													<ChatItem
-														className=""
-														pinned
-														id={chat.id}
-														title={chat.title}
-														stats={chat.stats}
-														createdAt={chat.created_at}
-														updatedAt={chat.updated_at}
-														active={chat.active ?? false}
-														pendingApproval={chat.pending_approval ?? false}
-														{shiftKey}
-														selected={selectedChatId === chat.id}
-														on:select={() => {
-															selectedChatId = chat.id;
-														}}
-														on:unselect={() => {
-															selectedChatId = null;
-														}}
-														on:change={async () => {
-															initChatList();
-														}}
-														onReadStateChange={applyChatReadState}
-														on:tag={(e) => {
-															const { type, name } = e.detail;
-															tagEventHandler(type, name, chat.id);
-														}}
-													/>
-												</div>
+											{#each pinnedRows as { chat, project } (project ? `pinned-project-${project.id}` : `pinned-chat-${chat.id}`)}
+												{#if project}
+													{@render projectRows(project.id)}
+												{:else}
+													<div role="listitem">
+														<ChatItem
+															className=""
+															pinned
+															id={chat.id}
+															title={chat.title}
+															stats={chat.stats}
+															createdAt={chat.created_at}
+															updatedAt={chat.updated_at}
+															active={chat.active ?? false}
+															pendingApproval={chat.pending_approval ?? false}
+															{shiftKey}
+															selected={selectedChatId === chat.id}
+															on:select={() => {
+																selectedChatId = chat.id;
+															}}
+															on:unselect={() => {
+																selectedChatId = null;
+															}}
+															on:change={async () => {
+																initChatList();
+															}}
+															onReadStateChange={applyChatReadState}
+															on:tag={(e) => {
+																const { type, name } = e.detail;
+																tagEventHandler(type, name, chat.id);
+															}}
+														/>
+													</div>
+												{/if}
 											{/each}
 										</div>
 									</Folder>
