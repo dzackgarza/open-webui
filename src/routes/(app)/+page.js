@@ -1,9 +1,10 @@
 import { redirect } from '@sveltejs/kit';
+import { savedView } from '$lib/cos';
 
-let first = true;
+let first = location.pathname === '/';
 
-export const load = () => {
-	const last = first && localStorage.cosLastChat;
+export const load = async () => {
+	const last = first && (await savedView).chat;
 	first = false;
 	if (last) redirect(307, `/c/${last}`);
 };

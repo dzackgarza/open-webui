@@ -296,7 +296,11 @@ type View = {
 	power: Power | null;
 	unread: { id: string; at: number }[];
 	pins: { kind: 'chat' | 'project'; id: string; at: number }[];
+	sidebar: boolean;
+	organisation: 'project' | 'list';
+	chat: string | null;
 };
+export const savedView: Promise<View> = local('/api/view');
 export const keepView = async (value: Partial<View>) => (await local('/api/view', value)) as View;
 export const choosePower = (value: Power) => {
 	power.set(value);
@@ -491,7 +495,7 @@ const notify = async (id: string, temporary: boolean) => {
 	const { title } = await local(`/api/status?id=${id}`);
 	new Notification(title ?? 'ChatGPT', { body: 'The reply ended.', tag: id });
 };
-void local('/api/view').then((view: View) => {
+void savedView.then((view) => {
 	if (view.theme !== localStorage.theme) setTheme(view.theme);
 	power.set(view.power);
 	unread.set(
@@ -554,17 +558,22 @@ temporaryChat.subscribe((temporary) => {
 	}).catch((error: Error) => console.error('Unable to leave the temporary chat', error.name));
 });
 
+const chatId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 let started = false;
+let keptChat: string | null | undefined;
+void savedView.then(({ chat }) => (keptChat ??= chat));
 openChat.subscribe((id) => {
 	if (id)
 		unread.update((ids) =>
 			ids.has(id) ? new Map([...ids].filter(([other]) => other !== id)) : ids
 		);
-	if (started && id) localStorage.cosLastChat = id;
-	if (started && !id) localStorage.removeItem('cosLastChat');
+	const chat = !get(temporaryChat) && chatId.test(id ?? '') ? id : null;
+	if (started && chat !== keptChat) {
+		keptChat = chat;
+		void keepView({ chat });
+	}
 	started = true;
 });
-const chatId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 const savedDrafts = new Map<string, string>();
 export const draftOf = (chat: string | null, key: string) =>

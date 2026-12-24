@@ -141,7 +141,7 @@
 	import CosSyncStatus from './CosSyncStatus.svelte';
 	import SparklesIcon from './Sidebar/icons/Sparkles.svelte';
 	import PlusIcon from './Sidebar/icons/Plus.svelte';
-	import { activityOpen, chatMarks, local } from '$lib/cos';
+	import { activityOpen, chatMarks, keepView, local, savedView } from '$lib/cos';
 
 	const DEFAULT_PINNED_ITEMS = ['notes', 'workspace'];
 
@@ -784,7 +784,8 @@
 			document.documentElement.style.setProperty('--sidebar-width', `${w}px`);
 		});
 
-		showSidebar.set(!$mobile ? localStorage.sidebar === 'true' : false);
+		let { sidebar: kept } = await savedView;
+		showSidebar.set(!$mobile && kept);
 
 		const unsubscribers = [
 			mobile.subscribe((value) => {
@@ -800,7 +801,10 @@
 				}
 			}),
 			showSidebar.subscribe(async (value) => {
-				localStorage.sidebar = value;
+				if (!$mobile && value !== kept) {
+					kept = value;
+					void keepView({ sidebar: value });
+				}
 
 				const navElement = document.getElementsByTagName('nav')[0];
 
@@ -1447,8 +1451,11 @@
 							</button>
 						</div>
 						<div class="px-1">
-							<button class="flex w-full items-center gap-2 rounded-xl px-2 py-1.5 text-[0.8125rem] hover:bg-base-100 dark:hover:bg-base-900"
-								on:click={() => goto('/organize', { state: { returnTo: location.pathname + location.search } })}>
+							<button
+								class="flex w-full items-center gap-2 rounded-xl px-2 py-1.5 text-[0.8125rem] hover:bg-base-100 dark:hover:bg-base-900"
+								on:click={() =>
+									goto('/organize', { state: { returnTo: location.pathname + location.search } })}
+							>
 								<OrganizeIcon /> Organize
 							</button>
 						</div>
@@ -1939,9 +1946,7 @@
 							>
 							<div class="flex items-center gap-0.5">
 								{#if $visibleControls['chat.archive']}
-									<Tooltip
-										content={`${$i18n.t('Archive')}: ${$i18n.t('Not available yet')}`}
-									>
+									<Tooltip content={`${$i18n.t('Archive')}: ${$i18n.t('Not available yet')}`}>
 										<button
 											type="button"
 											aria-label={$i18n.t('Archive selected chats')}
