@@ -1813,7 +1813,6 @@
 														stats={chat.stats}
 														createdAt={chat.created_at}
 														updatedAt={chat.updated_at}
-														lastReadAt={chat.last_read_at}
 														active={chat.active ?? false}
 														pendingApproval={chat.pending_approval ?? false}
 														{shiftKey}
@@ -1854,7 +1853,6 @@
 													stats={chat.stats}
 													createdAt={chat.created_at}
 													updatedAt={chat.updated_at}
-													lastReadAt={chat.last_read_at}
 													archived={chat.archived === true}
 													active={chat.active ?? false}
 													pendingApproval={chat.pending_approval ?? false}

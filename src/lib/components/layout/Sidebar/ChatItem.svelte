@@ -65,7 +65,6 @@
 	export let title;
 	export let createdAt: number | null = null;
 	export let updatedAt: number | null = null;
-	export let lastReadAt: number | null = null;
 	export let archived = false;
 	export let stats: ChatStats | undefined = undefined;
 	export let active = false;
@@ -108,19 +107,9 @@
 	let activeProfileId: string | null = null;
 	let overflowOpen = false;
 
-	let viewedAt: number | null = null;
-
-	$: if (id === $chatId || id === $activeChatTabId) {
-		viewedAt = updatedAt ?? Date.now() / 1000;
-	}
-
-	$: effectiveReadAt = Math.max(lastReadAt ?? 0, viewedAt ?? 0) || null;
 	$: mark = $chatMarks[id] ?? null;
 
-	$: unread =
-		id !== $chatId &&
-		!active &&
-		(effectiveReadAt === null || (updatedAt !== null && updatedAt > effectiveReadAt));
+	$: unread = mark?.unread ?? false;
 	$: showInlineActions =
 		id === $chatId ||
 		confirmEdit ||
@@ -166,9 +155,6 @@
 			chatSelection.setAnchor(id);
 		}
 		dispatch('select');
-
-		unread = false;
-		lastReadAt = Date.now() / 1000;
 
 		if ($mobile) {
 			event?.preventDefault();
