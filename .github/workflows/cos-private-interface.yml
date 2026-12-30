@@ -1,7 +1,7 @@
 name: COS private interface
 'on':
   push:
-    branches: [cos-spike]
+    branches: [main]
   workflow_dispatch: null
 permissions:
   contents: read
@@ -20,6 +20,7 @@ jobs:
         with:
           bun-version: '1.4.4'
       - run: bun install --frozen-lockfile
+      - run: bunx vitest run
       - run: bun run cos:build
       - run: test -s build/index.html
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
